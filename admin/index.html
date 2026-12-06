@@ -1,1 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow"><link rel="icon" type="image/png" href="../assets/images/favicon.png">
+<title>Painel | Gabie Store</title>
+<link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+<section class="login" id="login">
+  <form id="login-form" class="login-box">
+    <img src="../assets/images/logo-header.jpg" alt="Gabie Store">
+    <h1>Painel de produtos</h1>
+    <label>E-mail<input type="email" id="email" required autocomplete="username"></label>
+    <label>Senha<input type="password" id="password" required autocomplete="current-password"></label>
+    <p class="err" id="login-err"></p>
+    <button class="btn primary" type="submit">Entrar</button>
+  </form>
+</section>
 
+<div class="app" id="app" hidden>
+  <header class="top">
+    <div class="brand"><img src="../assets/images/logo-header.jpg" alt="Gabie Store"><span>Painel</span></div>
+    <div class="top-actions"><a class="btn ghost" href="../loja.html" target="_blank">Ver loja</a><button class="btn ghost" id="logout">Sair</button></div>
+  </header>
+  <main class="wrap">
+    <div class="tabs"><button class="tab on" data-tab="prod">Produtos e serviços</button><button class="tab" data-tab="ban">Banners (novidades)</button></div>
+    <div id="tab-prod">
+    <div class="stats">
+      <div class="stat"><span>Total de produtos</span><b id="s-total">0</b></div>
+      <div class="stat ok"><span>Visíveis na loja</span><b id="s-on">0</b></div>
+      <div class="stat off"><span>Ocultos</span><b id="s-off">0</b></div>
+      <div class="stat warn"><span>Sem preço</span><b id="s-noprice">0</b></div>
+    </div>
+    <div class="bar">
+      <input type="search" id="q" placeholder="Buscar produto…">
+      <button class="btn primary" id="new">+ Novo produto</button>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Produto</th><th>Categoria</th><th>Preço (R$)</th><th>Na loja</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    </div>
+    <div id="tab-ban" hidden>
+      <div class="bar"><p style="flex:1;color:#64748b;align-self:center">Painel que passa na página inicial. Imagem ideal: 1600 × 500 px.</p><button class="btn primary" id="new-ban">+ Novo banner</button></div>
+      <div class="table-wrap"><table><thead><tr><th>Banner</th><th>Abre</th><th>Ativo</th><th></th></tr></thead><tbody id="brows"></tbody></table></div>
+    </div>
+  </main>
+</div>
+
+<dialog id="modal"><form id="form" method="dialog">
+  <h2 id="modal-title">Novo produto</h2>
+  <label>Nome<input id="f-name" required maxlength="80"></label>
+  <div class="two"><label>Departamento<select id="f-dep"></select></label><label>Categoria<select id="f-cat" required></select></label></div>
+  <div class="two"><label>Preço (R$)<input id="f-price" type="number" step="0.01" min="0" placeholder="vazio = consultar valor"></label><label>Marca<input id="f-brand" placeholder="Samsung"></label></div>
+  <label>Modelos (separe por vírgula)<input id="f-models" placeholder="Galaxy A10, Galaxy A09, Galaxy S10"></label>
+  <label>Descrição<textarea id="f-desc" rows="2" maxlength="160"></textarea></label>
+  <label>Foto<input id="f-img" type="file" accept="image/*"></label>
+  <img id="preview" alt="" hidden>
+  <div class="checks"><label><input type="checkbox" id="f-active" checked> Mostrar na loja</label><label><input type="checkbox" id="f-feat"> Destaque</label></div>
+  <p class="err" id="form-err"></p>
+  <div class="actions"><button type="button" class="btn ghost" id="cancel">Cancelar</button><button type="submit" class="btn primary" id="save">Salvar</button></div>
+</form></dialog>
+<dialog id="bmodal"><form id="bform" method="dialog">
+  <h2>Novo banner</h2>
+  <label>Título<input id="b-title" required maxlength="60" placeholder="Chegaram capinhas novas!"></label>
+  <label>Subtítulo<input id="b-sub" maxlength="90" placeholder="Veja as novidades da semana"></label>
+  <label>Ao clicar, abrir<select id="b-link"></select></label>
+  <label>Imagem de fundo (opcional)<input id="b-img" type="file" accept="image/*"></label>
+  <p class="err" id="b-err"></p>
+  <div class="actions"><button type="button" class="btn ghost" id="b-cancel">Cancelar</button><button type="submit" class="btn primary" id="b-save">Publicar</button></div>
+</form></dialog>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../js/config.js"></script><script src="../js/admin.js"></script>
+</body></html>
