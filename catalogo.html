@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Gabie Store: troca de tela, capinhas, carregadores, fones e muito mais.">
+<title>Produtos | Gabie Store</title>
+<link rel="icon" type="image/png" href="./assets/images/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/site.css"></head><body>
+<div id="loader" class="show"></div>
+<main class="wrap">
+  <nav class="crumb" id="crumb" aria-label="Você está em"></nav>
+  <div class="layout"><aside class="flt" id="flt" aria-label="Filtros"></aside>
+    <section><div class="top"><div><h1 class="st" id="title">Produtos</h1></div><div><span id="count"></span> <select id="sort" aria-label="Ordenar"><option value="rel">Relevância</option><option value="asc">Menor preço</option><option value="desc">Maior preço</option><option value="az">Nome (A–Z)</option></select></div></div>
+    <div class="pgrid" id="grid"></div></section></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="./js/config.js"></script><script src="./js/layout.js"></script>
+<script>
+(async () => {
+  const P = new URLSearchParams(location.search), all = await G.products();
+  const st = { dep: P.get("dep") || "", cat: P.get("cat") || "", q: P.get("q") || "", brand: "", model: "" };
+  const dep = C.MENU.find((m) => m.id === st.dep); $("#q").value = st.q;
+  function render() {
+    const toks = st.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const base = all.filter((p) => (!st.dep || p.department === st.dep) && (!st.cat || p.category === st.cat) &&
+      toks.every((t) => [p.name, p.brand, p.category, p.description, ...p.models, (C.MENU.find((m) => m.id === p.department) || {}).nome].join(" ").toLowerCase().includes(t)));
+    const brands = [...new Set(base.map((p) => p.brand).filter(Boolean))].sort(); if (!brands.includes(st.brand)) st.brand = "";
+    const byBrand = base.filter((p) => !st.brand || p.brand === st.brand);
+    const models = [...new Set(byBrand.flatMap((p) => p.models))].sort(); if (!models.includes(st.model)) st.model = "";
+    const list = byBrand.filter((p) => !st.model || p.models.includes(st.model)), s = $("#sort").value;
+    if (s === "asc") list.sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9));
+    if (s === "desc") list.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
+    if (s === "az") list.sort((a, b) => a.name.localeCompare(b.name));
+    const opt = (k, v, on) => `<button class="fl ${on ? "on" : ""}" data-${k}="${esc(v)}">${v ? esc(v) : "Todos"}</button>`;
+    $("#flt").innerHTML = `<h4>Departamentos</h4><a class="fl ${!st.dep ? "on" : ""}" href="catalogo.html">Todos os produtos</a>`
+      + C.MENU.map((m) => `<a class="fl ${m.id === st.dep && !st.cat ? "on" : ""}" href="${dh(m)}">${m.nome}</a>${m.id === st.dep ? `<div class="sub">${m.subs.map((x) => `<a class="fl ${x === st.cat ? "on" : ""}" href="${sh(m, x)}">${x}</a>`).join("")}</div>` : ""}`).join("")
+      + (brands.length ? `<h4>Marca</h4>${opt("brand", "", !st.brand)}${brands.map((b) => opt("brand", b, b === st.brand)).join("")}` : "")
+      + (models.length ? `<h4>Modelo</h4>${opt("model", "", !st.model)}${models.map((m) => opt("model", m, m === st.model)).join("")}` : "");
+    $("#count").textContent = list.length + (list.length === 1 ? " produto" : " produtos"); G.grid($("#grid"), list);
+  }
+  $("#title").textContent = st.q ? `Resultados para "${st.q}"` : st.cat || (dep ? dep.nome : "Todos os produtos"); document.title = $("#title").textContent + " | Gabie Store";
+  $("#crumb").innerHTML = `<a href="index.html">Início</a>${dep ? ` / <a href="${dh(dep)}">${dep.nome}</a>` : ""}${st.cat ? " / " + esc(st.cat) : ""}`;
+  $("#flt").onclick = (e) => { const b = e.target.closest("button.fl"); if (!b) return; if (b.dataset.brand !== undefined) st.brand = b.dataset.brand; if (b.dataset.model !== undefined) st.model = b.dataset.model; render(); };
+  $("#sort").onchange = render; render(); G.ready();
+})();
+</script></body></html>

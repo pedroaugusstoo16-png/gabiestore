@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Gabie Store: troca de tela, capinhas, carregadores, fones e muito mais.">
+<title>Serviços | Gabie Store</title>
+<link rel="icon" type="image/png" href="./assets/images/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/site.css"></head><body>
+<div id="loader" class="show"></div>
+<main class="wrap">
+  <nav class="crumb"><a href="index.html">Início</a> / Serviços</nav>
+  <div class="welcome"><h1>Serviços para o seu aparelho</h1><p>Selecione o tipo de aparelho para ver os serviços e pedir seu orçamento.</p></div>
+  <section class="blk"><div class="st-row"><h2 class="st">Qual é o seu aparelho?</h2></div><div class="svc" id="svc"></div></section>
+  <section class="blk"><div class="st-row"><h2 class="st">Não encontrou o seu aparelho?</h2></div><p style="color:var(--mut);margin-bottom:14px">Fale com a loja e consulte o seu modelo.</p><a class="btn" href="#" data-chat style="display:inline-flex">Conversar no chat</a></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="./js/config.js"></script><script src="./js/layout.js"></script>
+<script>
+const m = C.MENU.find((x) => x.id === "servicos"), icons = { iPhone: "cel", Android: "cel", Tablet: "tablet" };
+$("#svc").innerHTML = m.subs.map((s) => `<a href="${sh(m, s)}"><i>${ic(icons[s] || "tool")}</i><b>${s}</b>${ic("right")}</a>`).join(""); G.ready();
+</script></body></html>

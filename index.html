@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Gabie Store: assistência técnica, acessórios e variedades. Troca de tela, capinhas, carregadores e muito mais.">
+<title>Gabie Store | Assistência técnica, acessórios e variedades</title>
+<link rel="icon" type="image/png" href="./assets/images/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./css/site.css"></head><body>
+<div id="loader" class="show"></div>
+<main class="wrap">
+  <div class="hero-grid">
+    <section class="hero" id="hero" aria-label="Novidades"></section>
+    <div class="promos">
+      <a class="pt" href="servicos.html" style="background:var(--navy2)"><h3>Troca de tela</h3><span>Escolha o aparelho e peça seu orçamento</span></a>
+      <a class="pt" href="#" data-chat style="background:#e8590c"><h3>Dúvidas?</h3><span>Fale com a loja pelo chat</span></a>
+    </div>
+  </div>
+  <section class="blk"><div class="st-row"><h2 class="st">Navegue por categoria</h2></div><div class="quick" id="quick"></div></section>
+  <section class="blk"><div class="st-row"><h2 class="st">Destaques da loja</h2><a class="more" href="catalogo.html">Ver todos os produtos</a></div><div class="pgrid" id="feat"></div></section>
+  <section class="blk"><div class="st-row"><h2 class="st">Chegou agora</h2><a class="more" href="catalogo.html">Ver todos os produtos</a></div><div class="pgrid" id="new"></div></section>
+  <div class="duo">
+    <section class="blk"><div class="st-row"><h2 class="st">Como comprar</h2></div><div class="steps">
+      <div><i>1</i><p><b>Escolha os produtos</b><span>Selecione o modelo do seu aparelho e adicione ao pedido.</span></p></div>
+      <div><i>2</i><p><b>Revise o pedido</b><span>Confira os itens e o total no botão "Meu pedido".</span></p></div>
+      <div><i>3</i><p><b>Finalize no WhatsApp</b><span>Enviamos o pedido pronto para a loja e combinamos pagamento e retirada.</span></p></div></div></section>
+    <section class="blk where"><div class="st-row"><h2 class="st">Onde estamos</h2></div><div id="where"></div></section>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="./js/config.js"></script><script src="./js/layout.js"></script>
+<script>
+(async () => {
+  G.carousel($("#hero"), await G.banners());
+  $("#quick").innerHTML = C.MENU.flatMap((m) => m.subs.map((s) => ({ m, s }))).slice(0, 10).map(({ m, s }) => `<a class="qk" href="${sh(m, s)}"><i>${ic(m.icon)}</i>${s}</a>`).join("");
+  $("#where").innerHTML = `<p><b>${S.NOME}</b></p><p>${S.ENDERECO}</p><p>${S.HORARIO}</p><a class="btn alt" href="${maps}" target="_blank" rel="noopener">Como chegar</a>`;
+  const all = await G.products(); let feat = all.filter((p) => p.featured); if (!feat.length) feat = all.slice(0, 5);
+  G.grid($("#feat"), feat.slice(0, 10));
+  G.grid($("#new"), [...all].sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || ""))).slice(0, 10));
+  G.ready();
+})();
+</script></body></html>
