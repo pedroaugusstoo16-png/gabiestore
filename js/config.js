@@ -1,0 +1,21 @@
+// ⚙️ CONFIGURAÇÃO ÚNICA DO SITE — edite só aqui
+window.GTECH = {
+  WHATSAPP: "5511945209799",                 // DDI+DDD+número, só dígitos
+  SUPABASE_URL: "COLE_AQUI_A_PROJECT_URL",
+  SUPABASE_KEY: "COLE_AQUI_A_ANON_PUBLIC_KEY",
+  STORE: {
+    NOME: "Gabie Store",
+    TELEFONE: "(11) 94520-9799",
+    INSTAGRAM: "https://instagram.com/celular_emporium2",
+    ENDERECO: "Rua Di Cavalcante, 331 - Colinas da Anhanguera",
+    HORARIO: "Segunda a sábado, das 9h às 18h"
+  },
+  MAPS_URL: "",  // opcional: cole o link da loja no Google Maps (Compartilhar > Copiar link)
+  REVIEW_URL: "https://search.google.com/local/writereview?placeid=SEU_PLACE_ID", // link de avaliações do Google
+  // Departamentos e categorias do menu (edite os nomes à vontade)
+  MENU: [
+    { id: "acessorios", nome: "Acessórios para celular", icon: "cel", subs: ["Capinhas", "Películas", "Carregadores", "Cabos", "Fones", "Suportes"] },
+    { id: "servicos", nome: "Serviços", icon: "tool", subs: ["iPhone", "Android", "Tablet"] },
+    { id: "diversos", nome: "Diversos", icon: "box", subs: ["Bonés", "Óculos", "Garrafas térmicas", "Mouse", "Teclado", "Caixas de som"] }
+  ]
+};
