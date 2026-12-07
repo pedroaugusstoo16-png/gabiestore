@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Gabie Store: troca de tela, capinhas, carregadores, fones e muito mais.">
@@ -13,16 +14,16 @@
     <div class="pgrid" id="grid"></div></section></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="./js/config.js"></script><script src="./js/layout.js"></script>
+<script src="./js/config.js"></script><script src="./js/menu.js"></script><script src="./js/layout.js"></script>
 <script>
 (async () => {
   const P = new URLSearchParams(location.search), all = await G.products();
   const st = { dep: P.get("dep") || "", cat: P.get("cat") || "", q: P.get("q") || "", brand: "", model: "" };
-  const dep = C.MENU.find((m) => m.id === st.dep); $("#q").value = st.q;
+  const dep = C.MENU.find((m) => norm(m.id) === norm(st.dep)); $("#q").value = st.q;
   function render() {
     const toks = st.q.toLowerCase().split(/\s+/).filter(Boolean);
-    const base = all.filter((p) => (!st.dep || p.department === st.dep) && (!st.cat || p.category === st.cat) &&
-      toks.every((t) => [p.name, p.brand, p.category, p.description, ...p.models, (C.MENU.find((m) => m.id === p.department) || {}).nome].join(" ").toLowerCase().includes(t)));
+    const base = all.filter((p) => (!st.dep || norm(p.department) === norm(st.dep) || (dep && norm(p.department) === norm(dep.nome))) && (!st.cat || norm(p.category) === norm(st.cat)) &&
+      toks.every((t) => [p.name, p.brand, p.category, p.description, ...p.models, (C.MENU.find((m) => norm(m.id) === norm(p.department)) || {}).nome].join(" ").toLowerCase().includes(t)));
     const brands = [...new Set(base.map((p) => p.brand).filter(Boolean))].sort(); if (!brands.includes(st.brand)) st.brand = "";
     const byBrand = base.filter((p) => !st.brand || p.brand === st.brand);
     const models = [...new Set(byBrand.flatMap((p) => p.models))].sort(); if (!models.includes(st.model)) st.model = "";
@@ -32,7 +33,7 @@
     if (s === "az") list.sort((a, b) => a.name.localeCompare(b.name));
     const opt = (k, v, on) => `<button class="fl ${on ? "on" : ""}" data-${k}="${esc(v)}">${v ? esc(v) : "Todos"}</button>`;
     $("#flt").innerHTML = `<h4>Departamentos</h4><a class="fl ${!st.dep ? "on" : ""}" href="catalogo.html">Todos os produtos</a>`
-      + C.MENU.map((m) => `<a class="fl ${m.id === st.dep && !st.cat ? "on" : ""}" href="${dh(m)}">${m.nome}</a>${m.id === st.dep ? `<div class="sub">${m.subs.map((x) => `<a class="fl ${x === st.cat ? "on" : ""}" href="${sh(m, x)}">${x}</a>`).join("")}</div>` : ""}`).join("")
+      + C.MENU.map((m) => `<a class="fl ${dep && m.id === dep.id && !st.cat ? "on" : ""}" href="${dh(m)}">${m.nome}</a>${dep && m.id === dep.id ? `<div class="sub">${m.subs.map((x) => `<a class="fl ${norm(x) === norm(st.cat) ? "on" : ""}" href="${sh(m, x)}">${x}</a>`).join("")}</div>` : ""}`).join("")
       + (brands.length ? `<h4>Marca</h4>${opt("brand", "", !st.brand)}${brands.map((b) => opt("brand", b, b === st.brand)).join("")}` : "")
       + (models.length ? `<h4>Modelo</h4>${opt("model", "", !st.model)}${models.map((m) => opt("model", m, m === st.model)).join("")}` : "");
     $("#count").textContent = list.length + (list.length === 1 ? " produto" : " produtos"); G.grid($("#grid"), list);

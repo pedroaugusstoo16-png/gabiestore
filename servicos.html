@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Gabie Store: troca de tela, capinhas, carregadores, fones e muito mais.">
@@ -13,8 +14,11 @@
   <section class="blk"><div class="st-row"><h2 class="st">Não encontrou o seu aparelho?</h2></div><p style="color:var(--mut);margin-bottom:14px">Fale com a loja e consulte o seu modelo.</p><a class="btn" href="#" data-chat style="display:inline-flex">Conversar no chat</a></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="./js/config.js"></script><script src="./js/layout.js"></script>
+<script src="./js/config.js"></script><script src="./js/menu.js"></script><script src="./js/layout.js"></script>
 <script>
-const m = C.MENU.find((x) => x.id === "servicos"), icons = { iPhone: "cel", Android: "cel", Tablet: "tablet" };
-$("#svc").innerHTML = m.subs.map((s) => `<a href="${sh(m, s)}"><i>${ic(icons[s] || "tool")}</i><b>${s}</b>${ic("right")}</a>`).join(""); G.ready();
+G.menu.then(() => {
+  const m = C.MENU.find((x) => x.id === "servicos"), icons = { iPhone: "cel", Android: "cel", Tablet: "tablet" };
+  $("#svc").innerHTML = m && m.subs.length ? m.subs.map((s) => `<a href="${sh(m, s)}"><i>${ic(icons[s] || "tool")}</i><b>${esc(s)}</b>${ic("right")}</a>`).join("") : '<p class="empty">Nenhum serviço disponível no momento.</p>';
+  G.ready();
+});
 </script></body></html>
