@@ -1,8 +1,8 @@
 // ⚙️ CONFIGURAÇÃO ÚNICA DO SITE — edite só aqui
-window.GTECH = {
+window.gabiestore = {
   WHATSAPP: "5511945209799",                 // DDI+DDD+número, só dígitos
-  SUPABASE_URL: "COLE_AQUI_A_PROJECT_URL",
-  SUPABASE_KEY: "COLE_AQUI_A_ANON_PUBLIC_KEY",
+  SUPABASE_URL: "https://rthpweztyiqkeiludglj.supabase.co",
+  SUPABASE_KEY: "sb_publishable_kO97xgvqvLtJ-X2WYT7kgg_aE9gFHA_",
   STORE: {
     NOME: "Gabie Store",
     TELEFONE: "(11) 94520-9799",
