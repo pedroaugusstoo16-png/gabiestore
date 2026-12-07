@@ -34,7 +34,130 @@
   $("#department-form")?.addEventListener("submit",async e=>{e.preventDefault();const b=$("#department-save"),er=$("#department-error");b.disabled=true;b.textContent="Salvando…";er.textContent="";const row={name:$("#department-name").value.trim(),slug:slug($("#department-slug").value),icon:$("#department-icon").value,position:Number($("#department-position").value||0),active:$("#department-active").checked,updated_at:new Date().toISOString()};const r=editDep?await db.from("departments").update(row).eq("id",editDep):await db.from("departments").insert(row);b.disabled=false;b.textContent="Salvar";if(r.error){console.error(r.error);er.textContent=r.error.code==="23505"?"Identificador já utilizado.":"Não foi possível salvar.";return;}$("#department-modal").close();toast("Departamento salvo");loadMenu();});
   $("#category-form")?.addEventListener("submit",async e=>{e.preventDefault();const b=$("#category-save"),er=$("#category-error");b.disabled=true;b.textContent="Salvando…";er.textContent="";const row={department_id:$("#category-department-id").value,name:$("#category-name").value.trim(),slug:slug($("#category-slug").value),position:Number($("#category-position").value||0),active:$("#category-active").checked,updated_at:new Date().toISOString()};const r=editCat?await db.from("categories").update(row).eq("id",editCat):await db.from("categories").insert(row);b.disabled=false;b.textContent="Salvar";if(r.error){console.error(r.error);er.textContent=r.error.code==="23505"?"Categoria já existente.":"Não foi possível salvar.";return;}$("#category-modal").close();toast("Categoria salva");loadMenu();});
   $("#department-list")?.addEventListener("change",async e=>{const t=e.target;if(t.dataset.departmentActive){const r=await db.from("departments").update({active:t.checked,updated_at:new Date().toISOString()}).eq("id",t.dataset.departmentActive);if(r.error){t.checked=!t.checked;toast("Erro ao atualizar");}else{toast(t.checked?"Departamento visível":"Departamento oculto");loadMenu();}}if(t.dataset.categoryActive){const r=await db.from("categories").update({active:t.checked,updated_at:new Date().toISOString()}).eq("id",t.dataset.categoryActive);if(r.error){t.checked=!t.checked;toast("Erro ao atualizar");}else{toast(t.checked?"Categoria visível":"Categoria oculta");loadMenu();}}});
-  $("#department-list")?.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.departmentEdit)return openDep(deps.find(x=>x.id===b.dataset.departmentEdit));if(b.dataset.categoryNew)return openCat(b.dataset.categoryNew);if(b.dataset.categoryEdit){const c=cats.find(x=>x.id===b.dataset.categoryEdit);return c&&openCat(c.department_id,c);}if(b.dataset.categoryDelete){const c=cats.find(x=>x.id===b.dataset.categoryDelete);if(!confirm(`Excluir a categoria “${c?.name||"selecionada"}”?`))return;const r=await db.from("categories").delete().eq("id",b.dataset.categoryDelete);if(r.error)return toast("Não foi possível excluir");toast("Categoria excluída");return loadMenu();}if(b.dataset.departmentDelete){const d=deps.find(x=>x.id===b.dataset.departmentDelete),n=cats.filter(c=>c.department_id===d?.id).length;if(!confirm(n?`Excluir “${d?.name}” e suas ${n} categoria(s)?`:`Excluir “${d?.name}”?`))return;const r=await db.from("departments").delete().eq("id",b.dataset.departmentDelete);if(r.error)return toast("Não foi possível excluir");toast("Departamento excluído");loadMenu();}});
+  async function countProductsByCategory(category) {
+    const { count, error } = await db
+      .from("products")
+      .select("id", { count: "exact", head: true })
+      .or(`category.eq.${category.slug},category.eq.${category.name}`);
+    if (error) throw error;
+    return count || 0;
+  }
+
+  async function countProductsByDepartment(department) {
+    const { count, error } = await db
+      .from("products")
+      .select("id", { count: "exact", head: true })
+      .or(`department.eq.${department.slug},department.eq.${department.name}`);
+    if (error) throw error;
+    return count || 0;
+  }
+
+  async function hideCategory(category) {
+    const { error } = await db
+      .from("categories")
+      .update({ active: false, updated_at: new Date().toISOString() })
+      .eq("id", category.id);
+    if (error) throw error;
+    toast("Categoria ocultada. Os produtos foram mantidos.");
+    await loadMenu();
+  }
+
+  async function hideDepartment(department) {
+    const { error } = await db
+      .from("departments")
+      .update({ active: false, updated_at: new Date().toISOString() })
+      .eq("id", department.id);
+    if (error) throw error;
+    toast("Departamento ocultado. Categorias e produtos foram mantidos.");
+    await loadMenu();
+  }
+
+  $("#department-list")?.addEventListener("click", async (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+
+    if (button.dataset.departmentEdit) {
+      return openDep(deps.find((item) => item.id === button.dataset.departmentEdit));
+    }
+
+    if (button.dataset.categoryNew) {
+      return openCat(button.dataset.categoryNew);
+    }
+
+    if (button.dataset.categoryEdit) {
+      const category = cats.find((item) => item.id === button.dataset.categoryEdit);
+      return category && openCat(category.department_id, category);
+    }
+
+    if (button.dataset.categoryDelete) {
+      const category = cats.find((item) => item.id === button.dataset.categoryDelete);
+      if (!category) return;
+
+      try {
+        const productCount = await countProductsByCategory(category);
+
+        if (productCount > 0) {
+          const hideInstead = window.confirm(
+            `A categoria “${category.name}” possui ${productCount} produto(s) vinculado(s) e não pode ser excluída.\n\nClique em OK para ocultá-la sem apagar os produtos, ou em Cancelar para manter como está.`
+          );
+          if (hideInstead) await hideCategory(category);
+          return;
+        }
+
+        const confirmation = window.prompt(
+          `Esta ação apaga definitivamente a categoria. Para confirmar, digite exatamente:\n${category.name}`
+        );
+        if (confirmation !== category.name) {
+          toast("Exclusão cancelada.");
+          return;
+        }
+
+        const { error } = await db.from("categories").delete().eq("id", category.id);
+        if (error) throw error;
+        toast("Categoria excluída permanentemente.");
+        await loadMenu();
+      } catch (error) {
+        console.error(error);
+        toast("Não foi possível verificar ou excluir a categoria.");
+      }
+      return;
+    }
+
+    if (button.dataset.departmentDelete) {
+      const department = deps.find((item) => item.id === button.dataset.departmentDelete);
+      if (!department) return;
+
+      try {
+        const categoryCount = cats.filter((item) => item.department_id === department.id).length;
+        const productCount = await countProductsByDepartment(department);
+
+        if (categoryCount > 0 || productCount > 0) {
+          const hideInstead = window.confirm(
+            `O departamento “${department.name}” possui ${categoryCount} categoria(s) e ${productCount} produto(s) vinculado(s), por isso não pode ser excluído.\n\nClique em OK para ocultá-lo sem apagar nada, ou em Cancelar para manter como está.`
+          );
+          if (hideInstead) await hideDepartment(department);
+          return;
+        }
+
+        const confirmation = window.prompt(
+          `Esta ação apaga definitivamente o departamento. Para confirmar, digite exatamente:\n${department.name}`
+        );
+        if (confirmation !== department.name) {
+          toast("Exclusão cancelada.");
+          return;
+        }
+
+        const { error } = await db.from("departments").delete().eq("id", department.id);
+        if (error) throw error;
+        toast("Departamento excluído permanentemente.");
+        await loadMenu();
+      } catch (error) {
+        console.error(error);
+        toast("Não foi possível verificar ou excluir o departamento.");
+      }
+    }
+  });
+
   document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.tab==="menu")loadMenu();}));
   db.auth.onAuthStateChange((_e,s)=>{if(s)loadMenu();});
 })();
