@@ -1,4 +1,4 @@
-const C = window.GTECH, S = C.STORE, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const C = window.GABIESTORE, S = C.STORE, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const money = (v) => v == null ? "Consultar valor" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const esc = (t = "") => String(t ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 const db = C.SUPABASE_URL.startsWith("COLE") ? null : supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY);
