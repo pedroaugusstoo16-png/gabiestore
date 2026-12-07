@@ -1,4 +1,4 @@
-const C = window.GTECH, $ = (s) => document.querySelector(s);
+const C = window.GABIESTORE, $ = (s) => document.querySelector(s);
 const money = (v) => v == null ? "Consultar valor" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const esc = (t = "") => String(t ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 const ICONS = {
