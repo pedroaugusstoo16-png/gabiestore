@@ -1,150 +1,195 @@
-
 const C = window.GABIESTORE || window.GTECH;
-const $ = (selector) => document.querySelector(selector);
-const esc = (text = "") => String(text ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
-
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (t = "") => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 if (!C || !window.supabase) throw new Error("Configuração da Gabie Store ou biblioteca Supabase não carregada.");
 
-window.GABIESTORE_DB = window.GABIESTORE_DB || window.supabase.createClient(
-  C.SUPABASE_URL,
-  C.SUPABASE_KEY,
-  { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "gabiestore-auth" } }
-);
+window.GABIESTORE_DB = window.GABIESTORE_DB || window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY,
+  { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "gabiestore-auth" } });
 const db = window.GABIESTORE_DB;
 
-let list = [], editing = null, bans = [];
-const toast = (message) => { const el = $("#toast"); if (!el) return; el.textContent = message; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2200); };
-const showDbError = (context, error) => { console.error(context, error); toast(`${context}: ${error?.message || "erro desconhecido"}`); };
+let list = [], editing = null, keepImg = null, bans = [], editingBan = null, banImg = null;
+const toast = (m, bad) => { const el = $("#toast"); if (!el) return; el.textContent = m; el.classList.toggle("bad", !!bad); el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2600); };
+const showDbError = (ctx, e) => { console.error(ctx, e); toast(`${ctx}: ${e?.message || "erro desconhecido"}`, true); };
+const depName = (id) => ((C.MENU || []).find((m) => m.id === id) || {}).nome || id || "—";
 
+/* ---------- login ---------- */
 async function boot() {
   const { data, error } = await db.auth.getSession();
   if (error) return showDbError("Erro ao verificar a sessão", error);
-  const logged = Boolean(data.session);
-  $("#login").hidden = logged;
-  $("#app").hidden = !logged;
-  if (logged) await Promise.all([load(), loadBans()]);
+  const s = data.session;
+  $("#login").hidden = !!s; $("#app").hidden = !s;
+  if (s) { $("#who").textContent = s.user.email; await Promise.all([load(), loadBans()]); }
 }
-
-$("#login-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const button = event.currentTarget.querySelector('button[type="submit"]');
-  button.disabled = true; button.textContent = "Entrando…"; $("#login-err").textContent = "";
+$("#login-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); const b = e.currentTarget.querySelector('button[type="submit"]');
+  b.disabled = true; b.textContent = "Entrando…"; $("#login-err").textContent = "";
   const { error } = await db.auth.signInWithPassword({ email: $("#email").value.trim(), password: $("#password").value });
-  button.disabled = false; button.textContent = "Entrar";
+  b.disabled = false; b.textContent = "Entrar";
   if (error) { console.error(error); $("#login-err").textContent = error.message === "Invalid login credentials" ? "E-mail ou senha incorretos." : error.message; return; }
   await boot();
 });
-
 $("#logout").onclick = async () => { await db.auth.signOut(); await boot(); };
 
+/* ---------- abas ---------- */
+const TITLES = { prod: ["Produtos e serviços", "Cadastre, edite e controle o que aparece na loja."], menu: ["Menu e categorias", "Defina os departamentos e categorias exibidos no site."], ban: ["Banners e ofertas", "Painel que passa na página inicial da loja."] };
+$$(".tab").forEach((b) => b.addEventListener("click", () => {
+  $$(".tab").forEach((x) => x.classList.toggle("on", x === b));
+  ["prod", "menu", "ban"].forEach((k) => { const el = $("#tab-" + k); if (el) el.hidden = b.dataset.tab !== k; });
+  $("#page-title").textContent = TITLES[b.dataset.tab][0]; $("#page-sub").textContent = TITLES[b.dataset.tab][1];
+}));
+
+/* ---------- produtos ---------- */
 async function load() {
   const { data, error } = await db.from("products").select("*").order("created_at", { ascending: false });
   if (error) return showDbError("Erro ao carregar produtos", error);
-  list = data || []; render();
+  list = (data || []).map((p) => ({ ...p, models: p.models || [] })); render();
 }
-
 function render() {
-  const q = $("#q").value.trim().toLowerCase();
-  $("#s-total").textContent = list.length;
-  $("#s-on").textContent = list.filter((p) => p.active).length;
-  $("#s-off").textContent = list.filter((p) => !p.active).length;
-  $("#s-noprice").textContent = list.filter((p) => p.price == null).length;
-  const rows = list.filter((p) => p.name.toLowerCase().includes(q));
-  $("#rows").innerHTML = rows.length ? rows.map((p) => `<tr><td><div class="prod">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : '<div class="ph"></div>'}<div>${esc(p.name)}<small>${p.featured ? "★ Destaque" : ""}</small></div></div></td><td>${esc(p.category)}<small style="display:block;color:#64748b">${esc(p.brand || "")}</small></td><td><input class="price-in" type="number" step="0.01" min="0" value="${p.price ?? ""}" placeholder="—" data-price="${p.id}"></td><td><label class="switch"><input type="checkbox" data-active="${p.id}" ${p.active ? "checked" : ""}><i></i></label></td><td class="act"><button class="btn ghost" data-edit="${p.id}">Editar</button> <button class="btn danger" data-del="${p.id}">Excluir</button></td></tr>`).join("") : '<tr><td colspan="5" class="empty">Nenhum produto. Clique em “+ Novo produto”.</td></tr>';
+  const q = $("#q").value.trim().toLowerCase(), d = $("#fdep").value, st = $("#fst").value, set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  set("#s-total", list.length); set("#s-on", list.filter((p) => p.active).length); set("#s-off", list.filter((p) => !p.active).length);
+  set("#s-feat", list.filter((p) => p.featured).length); set("#s-noprice", list.filter((p) => p.price == null).length);
+  const rows = list.filter((p) => (!d || p.department === d) && (!st || (st === "on" ? p.active : st === "off" ? !p.active : st === "feat" ? p.featured : p.price == null))
+    && [p.name, p.brand, p.category, ...p.models].join(" ").toLowerCase().includes(q));
+  set("#fcount", `${rows.length} de ${list.length}`);
+  $("#rows").innerHTML = rows.length ? rows.map((p) => `<tr>
+    <td><div class="prod">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : '<div class="ph"></div>'}<div><b>${esc(p.name)}</b><small>${esc([p.brand, p.models.length ? p.models.length + " modelo(s)" : ""].filter(Boolean).join(" • "))}</small></div></div></td>
+    <td><span class="chip">${esc(depName(p.department))}</span><small>${esc(p.category)}</small></td>
+    <td><input class="price-in" type="number" step="0.01" min="0" value="${p.price ?? ""}" placeholder="—" data-price="${p.id}" aria-label="Preço de ${esc(p.name)}"></td>
+    <td class="c"><button type="button" class="star ${p.featured ? "on" : ""}" data-feat="${p.id}" aria-label="Destaque" title="Destaque na página inicial">★</button></td>
+    <td class="c"><label class="switch"><input type="checkbox" data-active="${p.id}" ${p.active ? "checked" : ""} aria-label="Mostrar na loja"><i></i></label></td>
+    <td class="act"><button type="button" class="btn ghost sm" data-edit="${p.id}">Editar</button><button type="button" class="btn ghost sm" data-dup="${p.id}">Duplicar</button><button type="button" class="btn danger sm" data-del="${p.id}">Excluir</button></td></tr>`).join("")
+    : '<tr><td colspan="6" class="empty">Nenhum produto encontrado.</td></tr>';
 }
-
-async function patch(id, fields, message) {
-  const { error } = await db.from("products").update(fields).eq("id", id);
+async function patch(id, f, msg) {
+  const { error } = await db.from("products").update(f).eq("id", id);
   if (error) return showDbError("Erro ao salvar produto", error);
-  Object.assign(list.find((p) => p.id === id), fields); render(); toast(message);
+  Object.assign(list.find((p) => p.id === id), f); render(); toast(msg);
 }
-
-$("#rows").addEventListener("change", (event) => {
-  const target = event.target;
-  if (target.dataset.price) patch(target.dataset.price, { price: target.value === "" ? null : Number(target.value) }, "Preço atualizado");
-  if (target.dataset.active) patch(target.dataset.active, { active: target.checked }, target.checked ? "Produto visível" : "Produto oculto");
+$("#rows").addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.dataset.price) patch(t.dataset.price, { price: t.value === "" ? null : Number(t.value) }, "Preço atualizado");
+  if (t.dataset.active) patch(t.dataset.active, { active: t.checked }, t.checked ? "Produto visível" : "Produto oculto");
 });
-
-$("#rows").addEventListener("click", async (event) => {
-  const target = event.target;
-  if (target.dataset.edit) openForm(list.find((p) => p.id === target.dataset.edit));
-  if (target.dataset.del && confirm("Excluir este produto permanentemente?")) {
-    const { error } = await db.from("products").delete().eq("id", target.dataset.del);
+$("#rows").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset, p = list.find((x) => x.id === (d.feat || d.edit || d.dup || d.del));
+  if (d.feat) patch(p.id, { featured: !p.featured }, p.featured ? "Destaque removido" : "Produto em destaque");
+  if (d.edit) openForm(p);
+  if (d.dup) openForm(p, true);
+  if (d.del && confirm("Excluir este produto permanentemente?")) {
+    const { error } = await db.from("products").delete().eq("id", p.id);
     if (error) return showDbError("Erro ao excluir produto", error);
-    list = list.filter((p) => p.id !== target.dataset.del); render(); toast("Produto excluído");
+    list = list.filter((x) => x.id !== p.id); render(); toast("Produto excluído");
   }
 });
-
-$("#q").addEventListener("input", render);
+["#q", "#fdep", "#fst"].forEach((s) => $(s).addEventListener("input", render));
 $("#new").onclick = () => openForm(null);
 $("#cancel").onclick = () => $("#modal").close();
 
 function fillCats(dep, selected) {
-  const menu = C.MENU || [];
-  const item = menu.find((x) => x.id === dep) || menu[0];
-  const subs = [...(item?.subs || [])];
+  const item = (C.MENU || []).find((x) => x.id === dep) || (C.MENU || [])[0], subs = [...(item?.subs || [])];
   if (selected && !subs.includes(selected)) subs.push(selected);
-  $("#f-cat").innerHTML = subs.map((name) => `<option ${name === selected ? "selected" : ""}>${esc(name)}</option>`).join("");
+  $("#f-cat").innerHTML = subs.map((n) => `<option ${n === selected ? "selected" : ""}>${esc(n)}</option>`).join("");
 }
-
-function openForm(product) {
-  editing = product; $("#form").reset(); $("#form-err").textContent = "";
-  $("#modal-title").textContent = product ? "Editar produto" : "Novo produto";
-  $("#f-name").value = product?.name || ""; $("#f-price").value = product?.price ?? "";
-  { const dv = product?.department || (C.MENU[0] && C.MENU[0].id) || ""; if (dv && ![...$("#f-dep").options].some((o) => o.value === dv)) $("#f-dep").add(new Option(dv, dv)); $("#f-dep").value = dv; } fillCats($("#f-dep").value, product?.category);
-  $("#f-brand").value = product?.brand || ""; $("#f-models").value = (product?.models || []).join(", ");
-  $("#f-desc").value = product?.description || ""; $("#f-active").checked = product ? product.active : true; $("#f-feat").checked = !!product?.featured;
-  $("#preview").hidden = !product?.image_url; $("#preview").src = product?.image_url || ""; $("#modal").showModal();
+function openForm(p, dup = false) {
+  editing = dup ? null : p; keepImg = p?.image_url || null; $("#form").reset(); $("#form-err").textContent = "";
+  $("#modal-title").textContent = editing ? "Editar produto" : dup ? "Duplicar produto" : "Novo produto";
+  $("#f-name").value = p?.name || ""; $("#f-price").value = p?.price ?? "";
+  const dv = p?.department || (C.MENU[0] && C.MENU[0].id) || "";
+  if (dv && ![...$("#f-dep").options].some((o) => o.value === dv)) $("#f-dep").add(new Option(dv, dv));
+  $("#f-dep").value = dv; fillCats(dv, p?.category);
+  $("#f-brand").value = p?.brand || ""; $("#f-models").value = (p?.models || []).join(", "); $("#f-desc").value = p?.description || "";
+  $("#f-active").checked = p ? p.active : true; $("#f-feat").checked = !!p?.featured;
+  $("#preview").hidden = !keepImg; $("#preview").src = keepImg || ""; $("#modal").showModal();
 }
+$("#f-img").onchange = (e) => { const f = e.target.files[0]; if (f) { $("#preview").src = URL.createObjectURL(f); $("#preview").hidden = false; } };
+const shrink = (file, max = 900) => new Promise((res) => { const img = new Image(); img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); c.toBlob(res, "image/jpeg", 0.82); }; img.src = URL.createObjectURL(file); });
+const upload = async (file, max, prefix = "") => { const path = `${prefix}${Date.now()}.jpg`, up = await db.storage.from("produtos").upload(path, await shrink(file, max), { contentType: "image/jpeg" }); if (up.error) throw up.error; return db.storage.from("produtos").getPublicUrl(path).data.publicUrl; };
 
-$("#f-img").onchange = (event) => { const file = event.target.files[0]; if (file) { $("#preview").src = URL.createObjectURL(file); $("#preview").hidden = false; } };
-const shrink = (file, max = 900) => new Promise((resolve) => { const img = new Image(); img.onload = () => { const scale = Math.min(1, max / Math.max(img.width, img.height)); const canvas = document.createElement("canvas"); canvas.width = img.width * scale; canvas.height = img.height * scale; canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height); canvas.toBlob(resolve, "image/jpeg", 0.82); }; img.src = URL.createObjectURL(file); });
-
-$("#form").addEventListener("submit", async (event) => {
-  event.preventDefault(); const button = $("#save"); button.disabled = true; button.textContent = "Salvando…";
+$("#form").addEventListener("submit", async (e) => {
+  e.preventDefault(); const btn = $("#save"); btn.disabled = true; btn.textContent = "Salvando…";
   try {
-    let image_url = editing?.image_url || null; const file = $("#f-img").files[0];
-    if (file) { const path = `${Date.now()}.jpg`; const upload = await db.storage.from("produtos").upload(path, await shrink(file), { contentType: "image/jpeg" }); if (upload.error) throw upload.error; image_url = db.storage.from("produtos").getPublicUrl(path).data.publicUrl; }
-    const row = { name: $("#f-name").value.trim(), price: $("#f-price").value === "" ? null : Number($("#f-price").value), category: $("#f-cat").value, department: $("#f-dep").value, brand: $("#f-brand").value.trim() || null, models: $("#f-models").value.split(",").map((x) => x.trim()).filter(Boolean), description: $("#f-desc").value.trim(), active: $("#f-active").checked, featured: $("#f-feat").checked, image_url };
-    const result = editing ? await db.from("products").update(row).eq("id", editing.id) : await db.from("products").insert(row);
-    if (result.error) throw result.error; $("#modal").close(); toast("Produto salvo"); await load();
-  } catch (error) { console.error(error); $("#form-err").textContent = error.message || "Não foi possível salvar."; }
-  button.disabled = false; button.textContent = "Salvar";
+    let image_url = keepImg; const f = $("#f-img").files[0]; if (f) image_url = await upload(f, 900);
+    const row = { name: $("#f-name").value.trim(), price: $("#f-price").value === "" ? null : Number($("#f-price").value), category: $("#f-cat").value, department: $("#f-dep").value,
+      brand: $("#f-brand").value.trim() || null, models: $("#f-models").value.split(",").map((x) => x.trim()).filter(Boolean), description: $("#f-desc").value.trim(), active: $("#f-active").checked, featured: $("#f-feat").checked, image_url };
+    const r = editing ? await db.from("products").update(row).eq("id", editing.id) : await db.from("products").insert(row);
+    if (r.error) throw r.error; $("#modal").close(); toast("Produto salvo"); await load();
+  } catch (err) { console.error(err); $("#form-err").textContent = err.message || "Não foi possível salvar."; }
+  btn.disabled = false; btn.textContent = "Salvar";
 });
 
+/* ---------- menu (departamentos do banco) nos seletores ---------- */
 function refreshMenuSelects() {
-  const M = C.MENU || [], cur = $("#f-dep").value;
+  const M = C.MENU || [], cur = $("#f-dep").value, fd = $("#fdep").value;
   $("#f-dep").innerHTML = M.map((m) => `<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join("");
   if (cur && M.some((m) => m.id === cur)) $("#f-dep").value = cur;
   fillCats($("#f-dep").value, $("#f-cat").value);
-  $("#b-link").innerHTML = '<option value="catalogo.html">Todos os produtos</option><option value="servicos.html">Serviços</option>' + M.map((m) => `<optgroup label="${esc(m.nome)}">${m.subs.map((x) => `<option value="catalogo.html?dep=${esc(m.id)}&cat=${encodeURIComponent(x)}">${esc(x)}</option>`).join("")}</optgroup>`).join("");
+  $("#fdep").innerHTML = '<option value="">Todos os departamentos</option>' + M.map((m) => `<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join("");
+  $("#fdep").value = fd;
+  const bl = $("#b-link"), bv = bl.value;
+  bl.innerHTML = '<option value="catalogo.html">Todos os produtos</option><option value="servicos.html">Serviços</option>' + M.map((m) => `<optgroup label="${esc(m.nome)}">${m.subs.map((x) => `<option value="catalogo.html?dep=${esc(m.id)}&cat=${encodeURIComponent(x)}">${esc(x)}</option>`).join("")}</optgroup>`).join("");
+  if (bv) { if (![...bl.options].some((o) => o.value === bv)) bl.add(new Option(bv, bv)); bl.value = bv; }
+  render();
 }
 $("#f-dep").onchange = () => fillCats($("#f-dep").value);
 window.addEventListener("menu-changed", async () => { await C.loadMenu(db); refreshMenuSelects(); });
 refreshMenuSelects();
 if (C.loadMenu) C.loadMenu(db).then(refreshMenuSelects);
 
-document.querySelectorAll(".tab").forEach((button) => button.addEventListener("click", () => {
-  document.querySelectorAll(".tab").forEach((item) => item.classList.toggle("on", item === button));
-  $("#tab-prod").hidden = button.dataset.tab !== "prod";
-  if ($("#tab-menu")) $("#tab-menu").hidden = button.dataset.tab !== "menu";
-  $("#tab-ban").hidden = button.dataset.tab !== "ban";
-}));
-
+/* ---------- banners ---------- */
 async function loadBans() {
   const { data, error } = await db.from("banners").select("*").order("position").order("created_at", { ascending: false });
-  if (error) { console.error("Erro ao carregar banners", error); $("#brows").innerHTML = `<tr><td colspan="4" class="empty">Erro ao carregar banners: ${esc(error.message)}</td></tr>`; return; }
+  if (error) { console.error(error); $("#brows").innerHTML = `<tr><td colspan="5" class="empty">Erro ao carregar banners: ${esc(error.message)}</td></tr>`; return; }
   bans = data || []; renderBans();
 }
-
+const linkLabel = (v) => { const o = [...$("#b-link").options].find((x) => x.value === v); return o ? o.textContent : (v || "—"); };
 function renderBans() {
-  $("#brows").innerHTML = bans.length ? bans.map((b) => `<tr><td><div class="prod">${b.image_url ? `<img src="${esc(b.image_url)}" alt="">` : '<div class="ph"></div>'}<div>${esc(b.title)}<small>${esc(b.subtitle || "")}</small></div></div></td><td>${esc(b.link || "—")}</td><td><label class="switch"><input type="checkbox" data-bact="${b.id}" ${b.active ? "checked" : ""}><i></i></label></td><td class="act"><button class="btn danger" data-bdel="${b.id}">Excluir</button></td></tr>`).join("") : '<tr><td colspan="4" class="empty">Nenhum banner. Clique em “+ Novo banner”.</td></tr>';
+  $("#brows").innerHTML = bans.length ? bans.map((b) => `<tr>
+    <td><div class="bn"><div class="bn-thumb" style="${b.image_url ? `background-image:url('${esc(b.image_url)}')` : ""}"></div><div><b>${esc(b.title)}</b><small>${esc(b.subtitle || "")}</small></div></div></td>
+    <td>${esc(linkLabel(b.link))}</td><td class="c">${Number(b.position || 0)}</td>
+    <td class="c"><label class="switch"><input type="checkbox" data-bact="${b.id}" ${b.active ? "checked" : ""} aria-label="Banner ativo"><i></i></label></td>
+    <td class="act"><button type="button" class="btn ghost sm" data-bedit="${b.id}">Editar</button><button type="button" class="btn danger sm" data-bdel="${b.id}">Excluir</button></td></tr>`).join("")
+    : '<tr><td colspan="5" class="empty">Nenhum banner. Clique em “+ Novo banner”.</td></tr>';
 }
-
-$("#brows").addEventListener("change", async (event) => { const id = event.target.dataset.bact; if (!id) return; const { error } = await db.from("banners").update({ active: event.target.checked }).eq("id", id); if (error) return showDbError("Erro ao salvar banner", error); bans.find((b) => b.id === id).active = event.target.checked; toast(event.target.checked ? "Banner ativo" : "Banner oculto"); });
-$("#brows").addEventListener("click", async (event) => { const id = event.target.dataset.bdel; if (!id || !confirm("Excluir este banner permanentemente?")) return; const { error } = await db.from("banners").delete().eq("id", id); if (error) return showDbError("Erro ao excluir banner", error); bans = bans.filter((b) => b.id !== id); renderBans(); toast("Banner excluído"); });
-$("#new-ban").onclick = () => { $("#bform").reset(); $("#b-err").textContent = ""; $("#bmodal").showModal(); };
+$("#brows").addEventListener("change", async (e) => {
+  const id = e.target.dataset.bact; if (!id) return;
+  const { error } = await db.from("banners").update({ active: e.target.checked }).eq("id", id);
+  if (error) return showDbError("Erro ao salvar banner", error);
+  bans.find((b) => b.id === id).active = e.target.checked; toast(e.target.checked ? "Banner ativo" : "Banner oculto");
+});
+$("#brows").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.bedit) openBan(bans.find((x) => x.id === b.dataset.bedit));
+  if (b.dataset.bdel && confirm("Excluir este banner permanentemente?")) {
+    const { error } = await db.from("banners").delete().eq("id", b.dataset.bdel);
+    if (error) return showDbError("Erro ao excluir banner", error);
+    bans = bans.filter((x) => x.id !== b.dataset.bdel); renderBans(); toast("Banner excluído");
+  }
+});
+function banPreview() {
+  const p = $("#b-prev"); $("#b-prev-t").textContent = $("#b-title").value || "Título do banner"; $("#b-prev-s").textContent = $("#b-sub").value;
+  p.classList.toggle("img", !!banImg); p.style.backgroundImage = banImg ? `url('${banImg}')` : "";
+}
+function openBan(b = null) {
+  editingBan = b; banImg = b?.image_url || null; $("#bform").reset(); $("#b-err").textContent = "";
+  $("#bmodal-title").textContent = b ? "Editar banner" : "Novo banner";
+  $("#b-title").value = b?.title || ""; $("#b-sub").value = b?.subtitle || ""; $("#b-pos").value = b?.position ?? 0; $("#b-active").checked = b ? !!b.active : true;
+  const bl = $("#b-link"), lv = b?.link || "catalogo.html"; if (![...bl.options].some((o) => o.value === lv)) bl.add(new Option(lv, lv)); bl.value = lv;
+  $("#b-remove-wrap").hidden = !banImg; banPreview(); $("#bmodal").showModal();
+}
+$("#new-ban").onclick = () => openBan(null);
 $("#b-cancel").onclick = () => $("#bmodal").close();
-$("#bform").addEventListener("submit", async (event) => { event.preventDefault(); const button = $("#b-save"); button.disabled = true; button.textContent = "Publicando…"; try { let image_url = null; const file = $("#b-img").files[0]; if (file) { const path = `banner-${Date.now()}.jpg`; const upload = await db.storage.from("produtos").upload(path, await shrink(file, 1600), { contentType: "image/jpeg" }); if (upload.error) throw upload.error; image_url = db.storage.from("produtos").getPublicUrl(path).data.publicUrl; } const { error } = await db.from("banners").insert({ title: $("#b-title").value.trim(), subtitle: $("#b-sub").value.trim() || null, link: $("#b-link").value, image_url, position: 0 }); if (error) throw error; $("#bmodal").close(); toast("Banner publicado"); await loadBans(); } catch (error) { console.error(error); $("#b-err").textContent = error.message || "Não foi possível publicar."; } button.disabled = false; button.textContent = "Publicar"; });
+["#b-title", "#b-sub"].forEach((s) => $(s).addEventListener("input", banPreview));
+$("#b-img").onchange = (e) => { const f = e.target.files[0]; if (f) { banImg = URL.createObjectURL(f); $("#b-remove").checked = false; banPreview(); } };
+$("#b-remove").onchange = (e) => { banImg = e.target.checked ? null : (editingBan?.image_url || null); banPreview(); };
+$("#bform").addEventListener("submit", async (e) => {
+  e.preventDefault(); const btn = $("#b-save"); btn.disabled = true; btn.textContent = "Salvando…";
+  try {
+    let image_url = $("#b-remove").checked ? null : (editingBan?.image_url || null); const f = $("#b-img").files[0]; if (f) image_url = await upload(f, 1600, "banner-");
+    const row = { title: $("#b-title").value.trim(), subtitle: $("#b-sub").value.trim() || null, link: $("#b-link").value, image_url, position: Number($("#b-pos").value || 0), active: $("#b-active").checked };
+    const r = editingBan ? await db.from("banners").update(row).eq("id", editingBan.id) : await db.from("banners").insert(row);
+    if (r.error) throw r.error; $("#bmodal").close(); toast(editingBan ? "Banner atualizado" : "Banner publicado"); await loadBans();
+  } catch (err) { console.error(err); $("#b-err").textContent = err.message || "Não foi possível salvar."; }
+  btn.disabled = false; btn.textContent = "Salvar banner";
+});
 
 boot();
