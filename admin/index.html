@@ -10,7 +10,7 @@
 <section class="login" id="login">
   <form id="login-form" class="login-box">
     <img src="../assets/images/logo-header.jpg" alt="Gabie Store">
-    <h1>Painel de produtos</h1>
+    <h1>Painel administrativo</h1>
     <label>E-mail<input type="email" id="email" required autocomplete="username"></label>
     <label>Senha<input type="password" id="password" required autocomplete="current-password"></label>
     <p class="err" id="login-err"></p>
@@ -21,38 +21,15 @@
 <div class="app" id="app" hidden>
   <header class="top">
     <div class="brand"><img src="../assets/images/logo-header.jpg" alt="Gabie Store"><span>Painel</span></div>
-    <div class="top-actions"><a class="btn ghost" href="../index.html" target="_blank" rel="noopener">Ver loja</a><button class="btn ghost" id="logout">Sair</button></div>
+    <div class="top-actions"><a class="btn ghost" href="../" target="_blank" rel="noopener noreferrer">Ver loja</a><button class="btn ghost" id="logout">Sair</button></div>
   </header>
   <main class="wrap">
     <div class="tabs">
-
-  <button
-    type="button"
-    class="tab on"
-    data-tab="prod"
-  >
-    Produtos e serviços
-  </button>
-
-  <button
-    type="button"
-    class="tab"
-    data-tab="menu"
-  >
-    Menu e categorias
-  </button>
-
-  <button
-    type="button"
-    class="tab"
-    data-tab="ban"
-  >
-    Banners e ofertas
-  </button>
-
-</div>
-    
-        <div id="tab-prod">
+      <button type="button" class="tab on" data-tab="prod">Produtos e serviços</button>
+      <button type="button" class="tab" data-tab="menu">Menu e categorias</button>
+      <button type="button" class="tab" data-tab="ban">Banners e ofertas</button>
+    </div>
+    <div id="tab-prod">
     <div class="stats">
       <div class="stat"><span>Total de produtos</span><b id="s-total">0</b></div>
       <div class="stat ok"><span>Visíveis na loja</span><b id="s-on">0</b></div>
@@ -68,43 +45,18 @@
       <tbody id="rows"></tbody>
     </table></div>
     </div>
-    <!-- =====================================
-     MENU E CATEGORIAS
-====================================== -->
-
-<div id="tab-menu" hidden>
-
-  <div class="section-admin-heading">
-
-    <div>
-      <h2>Menu e categorias</h2>
-
-      <p>
-        Cadastre as opções que aparecem no menu,
-        no catálogo e no formulário de produtos.
-      </p>
+    <div id="tab-menu" hidden>
+      <div class="section-admin-heading">
+        <div>
+          <h2>Menu e categorias</h2>
+          <p>Cadastre as opções exibidas no menu, catálogo e formulário de produtos.</p>
+        </div>
+        <button type="button" class="btn primary" id="new-department">+ Novo departamento</button>
+      </div>
+      <div class="menu-admin-list" id="department-list">
+        <div class="empty-card">Carregando menu...</div>
+      </div>
     </div>
-
-    <button
-      type="button"
-      class="btn primary"
-      id="new-department"
-    >
-      + Novo departamento
-    </button>
-
-  </div>
-
-  <div
-    class="menu-admin-list"
-    id="department-list"
-  >
-    <div class="empty-card">
-      Carregando menu...
-    </div>
-  </div>
-
-</div>
     <div id="tab-ban" hidden>
       <div class="bar"><p style="flex:1;color:#64748b;align-self:center">Painel que passa na página inicial. Imagem ideal: 1600 × 500 px.</p><button class="btn primary" id="new-ban">+ Novo banner</button></div>
       <div class="table-wrap"><table><thead><tr><th>Banner</th><th>Abre</th><th>Ativo</th><th></th></tr></thead><tbody id="brows"></tbody></table></div>
@@ -134,8 +86,32 @@
   <p class="err" id="b-err"></p>
   <div class="actions"><button type="button" class="btn ghost" id="b-cancel">Cancelar</button><button type="submit" class="btn primary" id="b-save">Publicar</button></div>
 </form></dialog>
+<dialog id="department-modal">
+  <form id="department-form">
+    <h2 id="department-modal-title">Novo departamento</h2>
+    <label>Nome do departamento<input id="department-name" type="text" maxlength="60" placeholder="Ex.: Celulares" required></label>
+    <label>Identificador da URL<input id="department-slug" type="text" maxlength="60" placeholder="Ex.: celulares" required></label>
+    <label>Tipo de ícone<select id="department-icon"><option value="cel">Celular</option><option value="tool">Assistência e ferramentas</option><option value="box">Produtos diversos</option><option value="tablet">Tablet</option></select></label>
+    <label>Posição no menu<input id="department-position" type="number" min="0" step="1" value="0"></label>
+    <label class="inline-check"><input id="department-active" type="checkbox" checked>Mostrar no site</label>
+    <p class="err" id="department-error"></p>
+    <div class="actions"><button type="button" class="btn ghost" id="department-cancel">Cancelar</button><button type="submit" class="btn primary" id="department-save">Salvar</button></div>
+  </form>
+</dialog>
+<dialog id="category-modal">
+  <form id="category-form">
+    <h2 id="category-modal-title">Nova categoria</h2>
+    <input id="category-department-id" type="hidden">
+    <label>Nome da categoria<input id="category-name" type="text" maxlength="60" placeholder="Ex.: Capinhas" required></label>
+    <label>Identificador da URL<input id="category-slug" type="text" maxlength="60" placeholder="Ex.: capinhas" required></label>
+    <label>Posição dentro do departamento<input id="category-position" type="number" min="0" step="1" value="0"></label>
+    <label class="inline-check"><input id="category-active" type="checkbox" checked>Mostrar no site</label>
+    <p class="err" id="category-error"></p>
+    <div class="actions"><button type="button" class="btn ghost" id="category-cancel">Cancelar</button><button type="submit" class="btn primary" id="category-save">Salvar</button></div>
+  </form>
+</dialog>
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../js/config.js"></script><script src="../js/admin.js"></script>
+<script src="../js/config.js"></script><script src="../js/admin.js"></script><script src="../js/menu-admin.js"></script>
 </body></html>
