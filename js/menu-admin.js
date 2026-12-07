@@ -1,0 +1,40 @@
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const C = window.GABIESTORE || window.GTECH;
+  if (!C || !window.supabase) return console.error("Configuração/Supabase indisponível.");
+  const db = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY);
+  let deps = [], cats = [], editDep = null, editCat = null;
+  const esc = (v="") => String(v ?? "").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+  const slug = (v="") => String(v).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+  const toast = (m) => { const t=$("#toast"); if(!t)return; t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200); };
+  async function loadMenu(){
+    const [d,c]=await Promise.all([
+      db.from("departments").select("*").order("position").order("name"),
+      db.from("categories").select("*").order("position").order("name")
+    ]);
+    if(d.error||c.error){console.error(d.error||c.error);$("#department-list").innerHTML='<div class="empty-card">Não foi possível carregar o menu. Confirme se o SQL foi executado.</div>';return;}
+    deps=d.data||[];cats=c.data||[];render();
+  }
+  function render(){
+    const el=$("#department-list");
+    if(!deps.length){el.innerHTML='<div class="empty-card">Nenhum departamento cadastrado.</div>';return;}
+    el.innerHTML=deps.map(d=>{
+      const dc=cats.filter(c=>c.department_id===d.id);
+      const rows=dc.length?dc.map(c=>`<div class="category-admin-row"><div class="category-admin-info"><strong>${esc(c.name)}</strong><span>${esc(c.slug)}</span></div><div class="category-admin-actions"><label class="switch"><input type="checkbox" data-category-active="${c.id}" ${c.active?"checked":""}><i></i></label><button type="button" class="btn ghost compact" data-category-edit="${c.id}">Editar</button><button type="button" class="btn danger compact" data-category-delete="${c.id}">Excluir</button></div></div>`).join(""):'<div class="category-empty">Nenhuma categoria cadastrada.</div>';
+      return `<article class="department-admin-card"><header class="department-admin-header"><div><div class="department-title-line"><h3>${esc(d.name)}</h3><span class="status-badge ${d.active?"active":"inactive"}">${d.active?"Visível":"Oculto"}</span></div><p>Identificador: <code>${esc(d.slug)}</code> · Posição: ${Number(d.position||0)}</p></div><div class="department-admin-actions"><label class="switch"><input type="checkbox" data-department-active="${d.id}" ${d.active?"checked":""}><i></i></label><button type="button" class="btn ghost compact" data-department-edit="${d.id}">Editar</button><button type="button" class="btn danger compact" data-department-delete="${d.id}">Excluir</button></div></header><div class="department-categories">${rows}</div><footer class="department-admin-footer"><button type="button" class="btn ghost" data-category-new="${d.id}">+ Nova categoria</button></footer></article>`;
+    }).join("");
+  }
+  function openDep(d=null){editDep=d?.id||null;$("#department-form").reset();$("#department-error").textContent="";$("#department-modal-title").textContent=d?"Editar departamento":"Novo departamento";$("#department-name").value=d?.name||"";$("#department-slug").value=d?.slug||"";$("#department-icon").value=d?.icon||"box";$("#department-position").value=d?.position??0;$("#department-active").checked=d?!!d.active:true;$("#department-modal").showModal();}
+  function openCat(depId,c=null){editCat=c?.id||null;$("#category-form").reset();$("#category-error").textContent="";$("#category-modal-title").textContent=c?"Editar categoria":"Nova categoria";$("#category-department-id").value=depId;$("#category-name").value=c?.name||"";$("#category-slug").value=c?.slug||"";$("#category-position").value=c?.position??0;$("#category-active").checked=c?!!c.active:true;$("#category-modal").showModal();}
+  $("#new-department")?.addEventListener("click",()=>openDep());
+  $("#department-cancel")?.addEventListener("click",()=>$("#department-modal").close());
+  $("#category-cancel")?.addEventListener("click",()=>$("#category-modal").close());
+  $("#department-name")?.addEventListener("input",()=>{if(!editDep)$("#department-slug").value=slug($("#department-name").value);});
+  $("#category-name")?.addEventListener("input",()=>{if(!editCat)$("#category-slug").value=slug($("#category-name").value);});
+  $("#department-form")?.addEventListener("submit",async e=>{e.preventDefault();const b=$("#department-save"),er=$("#department-error");b.disabled=true;b.textContent="Salvando…";er.textContent="";const row={name:$("#department-name").value.trim(),slug:slug($("#department-slug").value),icon:$("#department-icon").value,position:Number($("#department-position").value||0),active:$("#department-active").checked,updated_at:new Date().toISOString()};const r=editDep?await db.from("departments").update(row).eq("id",editDep):await db.from("departments").insert(row);b.disabled=false;b.textContent="Salvar";if(r.error){console.error(r.error);er.textContent=r.error.code==="23505"?"Identificador já utilizado.":"Não foi possível salvar.";return;}$("#department-modal").close();toast("Departamento salvo");loadMenu();});
+  $("#category-form")?.addEventListener("submit",async e=>{e.preventDefault();const b=$("#category-save"),er=$("#category-error");b.disabled=true;b.textContent="Salvando…";er.textContent="";const row={department_id:$("#category-department-id").value,name:$("#category-name").value.trim(),slug:slug($("#category-slug").value),position:Number($("#category-position").value||0),active:$("#category-active").checked,updated_at:new Date().toISOString()};const r=editCat?await db.from("categories").update(row).eq("id",editCat):await db.from("categories").insert(row);b.disabled=false;b.textContent="Salvar";if(r.error){console.error(r.error);er.textContent=r.error.code==="23505"?"Categoria já existente.":"Não foi possível salvar.";return;}$("#category-modal").close();toast("Categoria salva");loadMenu();});
+  $("#department-list")?.addEventListener("change",async e=>{const t=e.target;if(t.dataset.departmentActive){const r=await db.from("departments").update({active:t.checked,updated_at:new Date().toISOString()}).eq("id",t.dataset.departmentActive);if(r.error){t.checked=!t.checked;toast("Erro ao atualizar");}else{toast(t.checked?"Departamento visível":"Departamento oculto");loadMenu();}}if(t.dataset.categoryActive){const r=await db.from("categories").update({active:t.checked,updated_at:new Date().toISOString()}).eq("id",t.dataset.categoryActive);if(r.error){t.checked=!t.checked;toast("Erro ao atualizar");}else{toast(t.checked?"Categoria visível":"Categoria oculta");loadMenu();}}});
+  $("#department-list")?.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.departmentEdit)return openDep(deps.find(x=>x.id===b.dataset.departmentEdit));if(b.dataset.categoryNew)return openCat(b.dataset.categoryNew);if(b.dataset.categoryEdit){const c=cats.find(x=>x.id===b.dataset.categoryEdit);return c&&openCat(c.department_id,c);}if(b.dataset.categoryDelete){const c=cats.find(x=>x.id===b.dataset.categoryDelete);if(!confirm(`Excluir a categoria “${c?.name||"selecionada"}”?`))return;const r=await db.from("categories").delete().eq("id",b.dataset.categoryDelete);if(r.error)return toast("Não foi possível excluir");toast("Categoria excluída");return loadMenu();}if(b.dataset.departmentDelete){const d=deps.find(x=>x.id===b.dataset.departmentDelete),n=cats.filter(c=>c.department_id===d?.id).length;if(!confirm(n?`Excluir “${d?.name}” e suas ${n} categoria(s)?`:`Excluir “${d?.name}”?`))return;const r=await db.from("departments").delete().eq("id",b.dataset.departmentDelete);if(r.error)return toast("Não foi possível excluir");toast("Departamento excluído");loadMenu();}});
+  document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.tab==="menu")loadMenu();}));
+  db.auth.onAuthStateChange((_e,s)=>{if(s)loadMenu();});
+})();

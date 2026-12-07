@@ -1,4 +1,4 @@
-const C = window.GABIESTORE, $ = (s) => document.querySelector(s);
+const C = window.GABIESTORE || window.GTECH, $ = (s) => document.querySelector(s);
 const esc = (t = "") => String(t ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 const db = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY);
 let list = [], editing = null;
@@ -105,7 +105,7 @@ $("#f-dep").onchange = () => fillCats($("#f-dep").value);
 $("#b-link").innerHTML = '<option value="catalogo.html">Todos os produtos</option><option value="servicos.html">Serviços</option>' + M.map((m) => `<optgroup label="${esc(m.nome)}">${m.subs.map((x) => `<option value="catalogo.html?dep=${m.id}&cat=${encodeURIComponent(x)}">${esc(x)}</option>`).join("")}</optgroup>`).join("");
 document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => {
   document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b));
-  $("#tab-prod").hidden = b.dataset.tab !== "prod"; $("#tab-ban").hidden = b.dataset.tab !== "ban";
+  $("#tab-prod").hidden = b.dataset.tab !== "prod"; const menuTab = $("#tab-menu"); if (menuTab) menuTab.hidden = b.dataset.tab !== "menu"; $("#tab-ban").hidden = b.dataset.tab !== "ban";
 }));
 let bans = [];
 async function loadBans() {
