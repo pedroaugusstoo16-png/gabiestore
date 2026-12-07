@@ -1,4 +1,4 @@
-const C = window.GTECH, $ = (s) => document.querySelector(s);
+const C = window.GABIESTORE, $ = (s) => document.querySelector(s);
 const esc = (t = "") => String(t ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 const db = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY);
 let list = [], editing = null;
