@@ -1,6 +1,21 @@
 const C = window.GABIESTORE || window.GTECH, $ = (s) => document.querySelector(s);
 const esc = (t = "") => String(t ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-const db = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY);
+window.GABIESTORE_DB =
+  window.GABIESTORE_DB ||
+  window.supabase.createClient(
+    C.SUPABASE_URL,
+    C.SUPABASE_KEY,
+    {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        storageKey: "gabiestore-auth"
+      }
+    }
+  );
+
+const db = window.GABIESTORE_DB;
 let list = [], editing = null;
 
 const toast = (m) => { const t = $("#toast"); t.textContent = m; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2200); };
