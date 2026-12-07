@@ -1,3 +1,4 @@
+
 const C = window.GABIESTORE, S = C.STORE, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const money = (v) => v == null ? "Consultar valor" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const esc = (t = "") => String(t ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
@@ -6,6 +7,7 @@ const I = { cel: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M1
 const ic = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k] || I.box}</svg>`;
 const wa = (t) => `https://wa.me/${C.WHATSAPP}?text=${encodeURIComponent(t)}`;
 const maps = C.MAPS_URL || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(S.NOME + " " + S.ENDERECO)}`;
+const norm = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const dh = (m) => m.id === "servicos" ? "servicos.html" : `catalogo.html?dep=${m.id}`;
 const sh = (m, s) => `catalogo.html?dep=${m.id}&cat=${encodeURIComponent(s)}`;
 const logo = '<img src="assets/images/logo-header.jpg" alt="Gabie Store">';
@@ -30,20 +32,20 @@ document.body.insertAdjacentHTML("afterbegin", `
 <nav class="nav" aria-label="Departamentos"><div class="wrap">
   <button class="all" data-menu>${ic("menu")} Tem na Gabie Store</button>
   <a href="index.html">Início</a>
-  ${C.MENU.map((m) => `<div class="dd"><a href="${dh(m)}">${m.nome} ${ic("chev")}</a><div class="dd-box"><a href="${dh(m)}"><b>Ver tudo</b></a>${m.subs.map((s) => `<a href="${sh(m, s)}">${s}</a>`).join("")}</div></div>`).join("")}
+  <div id="nav-deps" style="display:contents"></div>
   <button data-contact>Contatos</button><a href="${C.REVIEW_URL}" target="_blank" rel="noopener">Avaliar a loja</a>
 </div></nav></header>`);
 
 document.body.insertAdjacentHTML("beforeend", `
 <footer class="ft"><div class="wrap">
   <div><b>${S.NOME}</b>${S.ENDERECO}<br>${S.HORARIO}</div>
-  <div><b>Departamentos</b>${C.MENU.map((m) => `<a href="${dh(m)}">${m.nome}</a>`).join("")}</div>
+  <div id="ft-deps"></div>
   <div><b>Atendimento</b><a href="#" data-chat>Chat</a><a href="#" data-contact>Contatos</a><a href="${C.REVIEW_URL}" target="_blank" rel="noopener">Avaliar a loja</a></div>
 </div><p class="copy">© ${new Date().getFullYear()} ${S.NOME}</p></footer>
 <aside class="ov" id="menu"><div class="bg" data-x></div><div class="panel"><div class="sd-top"><b>${ic("menu")} Menu</b><button class="xb" data-x aria-label="Fechar menu">${ic("x")}</button></div>
  <div class="sd">
   <a class="mi" href="index.html">${ic("home")}Início</a>
-  ${C.MENU.map((m) => `<details class="mi"><summary>${ic(m.icon)}<span>${m.nome}</span>${ic("chev")}</summary><a href="${dh(m)}">Ver tudo</a>${m.subs.map((s) => `<a href="${sh(m, s)}">${s}</a>`).join("")}</details>`).join("")}
+  <div id="sd-deps"></div>
   <button class="mi" data-chat>${ic("chat")}Conversar no chat</button>
   <button class="mi" data-contact>${ic("phone")}Contatos</button>
   <a class="mi" href="${maps}" target="_blank" rel="noopener">${ic("pin")}Como chegar</a>
@@ -66,6 +68,16 @@ document.body.insertAdjacentHTML("beforeend", `
  <div class="rw2">${ic("clock")}<div><b>Horário de atendimento</b><span>${S.HORARIO}</span></div></div>
  <a class="btn alt" href="${maps}" target="_blank" rel="noopener" style="margin-top:8px">Como chegar</a></div></dialog>
 <div class="toast" id="toast" role="status"></div>`);
+
+/* ---------- menu (departamentos e categorias do painel) ---------- */
+function renderMenus() {
+  const subs = (m) => m.subs.map((x) => `<a href="${sh(m, x)}">${esc(x)}</a>`).join("");
+  $("#nav-deps").innerHTML = C.MENU.map((m) => `<div class="dd"><a href="${dh(m)}">${esc(m.nome)} ${ic("chev")}</a><div class="dd-box"><a href="${dh(m)}"><b>Ver tudo</b></a>${subs(m)}</div></div>`).join("");
+  $("#ft-deps").innerHTML = "<b>Departamentos</b>" + C.MENU.map((m) => `<a href="${dh(m)}">${esc(m.nome)}</a>`).join("");
+  $("#sd-deps").innerHTML = C.MENU.map((m) => `<details class="mi"><summary>${ic(m.icon)}<span>${esc(m.nome)}</span>${ic("chev")}</summary><a href="${dh(m)}">Ver tudo</a>${subs(m)}</details>`).join("");
+}
+renderMenus();
+const menuReady = (C.loadMenu ? C.loadMenu(db) : Promise.resolve()).then(renderMenus);
 
 /* ---------- pedido (carrinho) ---------- */
 let cart = JSON.parse(localStorage.getItem("gtech-cart2") || "{}");
@@ -100,17 +112,19 @@ const DEFSL = [
   { title: "Peça pelo WhatsApp", subtitle: "Monte seu pedido e finalize direto com a loja.", link: "catalogo.html", bg: "#2d2d30" }
 ];
 async function products() {
+  await menuReady;
   let r = DEMO;
   if (db) { const { data, error } = await db.from("products").select("*").eq("active", true).order("featured", { ascending: false }).order("created_at", { ascending: false }); r = error ? [] : data; }
   r = r.map((p) => ({ ...p, department: p.department || "acessorios", models: Array.isArray(p.models) ? p.models : String(p.models || "").split(",").map((s) => s.trim()).filter(Boolean) }));
   r.forEach((p) => (cache[p.id] = p)); return r;
 }
 async function banners() {
+  await menuReady;
   if (db) { const { data } = await db.from("banners").select("*").eq("active", true).order("position").order("created_at", { ascending: false }); if (data && data.length) return data; }
   return DEFSL;
 }
 function card(p) {
-  const svc = p.department === "servicos", dep = C.MENU.find((m) => m.id === p.department);
+  const dep = C.MENU.find((m) => norm(m.id) === norm(p.department) || norm(m.nome) === norm(p.department)), svc = dep ? !!dep.quote : p.department === "servicos";
   return `<article class="pc"><div class="pi">${p.featured ? '<span class="tag">Destaque</span>' : ""}${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy">` : ic(dep ? dep.icon : "box")}</div>
   <div class="pb"><span class="br">${esc(p.brand || p.category)}</span><h3>${esc(p.name)}</h3>
   ${p.models.length ? `<select class="mdl" aria-label="Escolha o modelo">${p.models.map((m) => `<option>${esc(m)}</option>`).join("")}</select>` : ""}
@@ -156,4 +170,4 @@ document.addEventListener("click", (e) => {
 $("#sf").onsubmit = (e) => { e.preventDefault(); go("catalogo.html?q=" + encodeURIComponent($("#q").value.trim())); };
 $("#chat-f").onsubmit = (e) => { e.preventDefault(); window.open(wa("Olá, Gabie Store! " + $("#chat-i").value), "_blank"); $("#chat-i").value = ""; };
 saveCart();
-window.G = { products, banners, grid, carousel, ready: () => setTimeout(hideLoader, 250) };
+window.G = { menu: menuReady, products, banners, grid, carousel, ready: () => setTimeout(hideLoader, 250) };

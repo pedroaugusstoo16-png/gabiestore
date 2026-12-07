@@ -1,3 +1,4 @@
+
 // ⚙️ CONFIGURAÇÃO ÚNICA DO SITE — edite só aqui
 window.GABIESTORE = {
   WHATSAPP: "5511945209799",                 // DDI+DDD+número, só dígitos
@@ -13,9 +14,10 @@ window.GABIESTORE = {
   MAPS_URL: "",  // opcional: cole o link da loja no Google Maps (Compartilhar > Copiar link)
   REVIEW_URL: "https://search.google.com/local/writereview?placeid=SEU_PLACE_ID", // link de avaliações do Google
   // Departamentos e categorias do menu (edite os nomes à vontade)
+  // Lista padrão (reserva). O menu real vem do painel: Menu e categorias.
   MENU: [
-    { id: "acessorios", nome: "Acessórios para celular", icon: "cel", subs: ["Capinhas", "Películas", "Carregadores", "Cabos", "Fones", "Suportes"] },
+    { id: "acessorios", nome: "Acessórios para celular", icon: "cel", subs: ["Capinhas e Películas", "Acessórios Celular", "Carregamento e Energia"] },
     { id: "servicos", nome: "Serviços", icon: "tool", subs: ["iPhone", "Android", "Tablet"] },
-    { id: "diversos", nome: "Diversos", icon: "box", subs: ["Bonés", "Óculos", "Garrafas térmicas", "Mouse", "Teclado", "Caixas de som"] }
+    { id: "diversos", nome: "Diversos", icon: "box", subs: ["Áudio e Som", "Vídeo, Cabos e TV", "Informática e Games", "Casa e Utilidades", "Iluminação", "Papelaria e Serviços", "Beleza e Cuidados", "Perfumaria", "Moda e Acessórios", "Bijuterias e Presentes"] }
   ]
-};
+};;

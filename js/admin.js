@@ -1,3 +1,4 @@
+
 const C = window.GABIESTORE || window.GTECH;
 const $ = (selector) => document.querySelector(selector);
 const esc = (text = "") => String(text ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
@@ -81,14 +82,16 @@ $("#cancel").onclick = () => $("#modal").close();
 function fillCats(dep, selected) {
   const menu = C.MENU || [];
   const item = menu.find((x) => x.id === dep) || menu[0];
-  $("#f-cat").innerHTML = (item?.subs || []).map((name) => `<option ${name === selected ? "selected" : ""}>${esc(name)}</option>`).join("");
+  const subs = [...(item?.subs || [])];
+  if (selected && !subs.includes(selected)) subs.push(selected);
+  $("#f-cat").innerHTML = subs.map((name) => `<option ${name === selected ? "selected" : ""}>${esc(name)}</option>`).join("");
 }
 
 function openForm(product) {
   editing = product; $("#form").reset(); $("#form-err").textContent = "";
   $("#modal-title").textContent = product ? "Editar produto" : "Novo produto";
   $("#f-name").value = product?.name || ""; $("#f-price").value = product?.price ?? "";
-  $("#f-dep").value = product?.department || "acessorios"; fillCats($("#f-dep").value, product?.category);
+  { const dv = product?.department || (C.MENU[0] && C.MENU[0].id) || ""; if (dv && ![...$("#f-dep").options].some((o) => o.value === dv)) $("#f-dep").add(new Option(dv, dv)); $("#f-dep").value = dv; } fillCats($("#f-dep").value, product?.category);
   $("#f-brand").value = product?.brand || ""; $("#f-models").value = (product?.models || []).join(", ");
   $("#f-desc").value = product?.description || ""; $("#f-active").checked = product ? product.active : true; $("#f-feat").checked = !!product?.featured;
   $("#preview").hidden = !product?.image_url; $("#preview").src = product?.image_url || ""; $("#modal").showModal();
@@ -109,10 +112,17 @@ $("#form").addEventListener("submit", async (event) => {
   button.disabled = false; button.textContent = "Salvar";
 });
 
-const M = C.MENU || [];
-$("#f-dep").innerHTML = M.map((m) => `<option value="${m.id}">${esc(m.nome)}</option>`).join("");
+function refreshMenuSelects() {
+  const M = C.MENU || [], cur = $("#f-dep").value;
+  $("#f-dep").innerHTML = M.map((m) => `<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join("");
+  if (cur && M.some((m) => m.id === cur)) $("#f-dep").value = cur;
+  fillCats($("#f-dep").value, $("#f-cat").value);
+  $("#b-link").innerHTML = '<option value="catalogo.html">Todos os produtos</option><option value="servicos.html">Serviços</option>' + M.map((m) => `<optgroup label="${esc(m.nome)}">${m.subs.map((x) => `<option value="catalogo.html?dep=${esc(m.id)}&cat=${encodeURIComponent(x)}">${esc(x)}</option>`).join("")}</optgroup>`).join("");
+}
 $("#f-dep").onchange = () => fillCats($("#f-dep").value);
-$("#b-link").innerHTML = '<option value="catalogo.html">Todos os produtos</option><option value="servicos.html">Serviços</option>' + M.map((m) => `<optgroup label="${esc(m.nome)}">${m.subs.map((x) => `<option value="catalogo.html?dep=${m.id}&cat=${encodeURIComponent(x)}">${esc(x)}</option>`).join("")}</optgroup>`).join("");
+window.addEventListener("menu-changed", async () => { await C.loadMenu(db); refreshMenuSelects(); });
+refreshMenuSelects();
+if (C.loadMenu) C.loadMenu(db).then(refreshMenuSelects);
 
 document.querySelectorAll(".tab").forEach((button) => button.addEventListener("click", () => {
   document.querySelectorAll(".tab").forEach((item) => item.classList.toggle("on", item === button));
