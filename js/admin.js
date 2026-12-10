@@ -10,7 +10,8 @@ const db = window.GABIESTORE_DB;
 let list = [], editing = null, keepImg = null, bans = [], editingBan = null, banImg = null;
 const toast = (m, bad) => { const el = $("#toast"); if (!el) return; el.textContent = m; el.classList.toggle("bad", !!bad); el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2600); };
 const showDbError = (ctx, e) => { console.error(ctx, e); toast(`${ctx}: ${e?.message || "erro desconhecido"}`, true); };
-const depName = (id) => ((C.MENU || []).find((m) => m.id === id) || {}).nome || id || "—";
+const ico = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${{box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>', del: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'}[n]}</svg>`;
+const depName = (id) => ((C.MENU || []).find((m) => m.id === id) || {}).nome || (id ? id.charAt(0).toUpperCase() + id.slice(1) : "—");
 
 /* ---------- login ---------- */
 async function boot() {
@@ -18,7 +19,7 @@ async function boot() {
   if (error) return showDbError("Erro ao verificar a sessão", error);
   const s = data.session;
   $("#login").hidden = !!s; $("#app").hidden = !s;
-  if (s) { $("#who").textContent = s.user.email; await Promise.all([load(), loadBans()]); }
+  if (s) { $("#who").textContent = s.user.email; $("#av").textContent = (s.user.email || "G")[0].toUpperCase(); await Promise.all([load(), loadBans()]); }
 }
 $("#login-form").addEventListener("submit", async (e) => {
   e.preventDefault(); const b = e.currentTarget.querySelector('button[type="submit"]');
@@ -52,12 +53,12 @@ function render() {
     && [p.name, p.brand, p.category, ...p.models].join(" ").toLowerCase().includes(q));
   set("#fcount", `${rows.length} de ${list.length}`);
   $("#rows").innerHTML = rows.length ? rows.map((p) => `<tr>
-    <td><div class="prod">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : '<div class="ph"></div>'}<div><b>${esc(p.name)}</b><small>${esc([p.brand, p.models.length ? p.models.length + " modelo(s)" : ""].filter(Boolean).join(" • "))}</small></div></div></td>
+    <td><div class="prod">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : `<div class="ph">${ico("box")}</div>`}<div><b>${esc(p.name)}</b><small>${esc([p.brand, p.models.length ? p.models.length + " modelo(s)" : ""].filter(Boolean).join(" • "))}</small></div></div></td>
     <td><span class="chip">${esc(depName(p.department))}</span><small>${esc(p.category)}</small></td>
-    <td><input class="price-in" type="number" step="0.01" min="0" value="${p.price ?? ""}" placeholder="—" data-price="${p.id}" aria-label="Preço de ${esc(p.name)}"></td>
+    <td><label class="money"><i>R$</i><input class="price-in" type="number" step="0.01" min="0" value="${p.price ?? ""}" placeholder="—" data-price="${p.id}" aria-label="Preço de ${esc(p.name)}"></label></td>
     <td class="c"><button type="button" class="star ${p.featured ? "on" : ""}" data-feat="${p.id}" aria-label="Destaque" title="Destaque na página inicial">★</button></td>
     <td class="c"><label class="switch"><input type="checkbox" data-active="${p.id}" ${p.active ? "checked" : ""} aria-label="Mostrar na loja"><i></i></label></td>
-    <td class="act"><button type="button" class="btn ghost sm" data-edit="${p.id}">Editar</button><button type="button" class="btn ghost sm" data-dup="${p.id}">Duplicar</button><button type="button" class="btn danger sm" data-del="${p.id}">Excluir</button></td></tr>`).join("")
+    <td class="act"><button type="button" class="ib" data-edit="${p.id}" title="Editar" aria-label="Editar">${ico("edit")}</button><button type="button" class="ib" data-dup="${p.id}" title="Duplicar" aria-label="Duplicar">${ico("dup")}</button><button type="button" class="ib bad" data-del="${p.id}" title="Excluir" aria-label="Excluir">${ico("del")}</button></td></tr>`).join("")
     : '<tr><td colspan="6" class="empty">Nenhum produto encontrado.</td></tr>';
 }
 async function patch(id, f, msg) {
@@ -145,9 +146,9 @@ const linkLabel = (v) => { const o = [...$("#b-link").options].find((x) => x.val
 function renderBans() {
   $("#brows").innerHTML = bans.length ? bans.map((b) => `<tr>
     <td><div class="bn"><div class="bn-thumb" style="${b.image_url ? `background-image:url('${esc(b.image_url)}')` : ""}"></div><div><b>${esc(b.title)}</b><small>${esc(b.subtitle || "")}</small></div></div></td>
-    <td>${esc(linkLabel(b.link))}</td><td class="c">${Number(b.position || 0)}</td>
+    <td><span class="pill">${esc(linkLabel(b.link))}</span></td><td class="c">${Number(b.position || 0)}</td>
     <td class="c"><label class="switch"><input type="checkbox" data-bact="${b.id}" ${b.active ? "checked" : ""} aria-label="Banner ativo"><i></i></label></td>
-    <td class="act"><button type="button" class="btn ghost sm" data-bedit="${b.id}">Editar</button><button type="button" class="btn danger sm" data-bdel="${b.id}">Excluir</button></td></tr>`).join("")
+    <td class="act"><button type="button" class="ib" data-bedit="${b.id}" title="Editar" aria-label="Editar banner">${ico("edit")}</button><button type="button" class="ib bad" data-bdel="${b.id}" title="Excluir" aria-label="Excluir banner">${ico("del")}</button></td></tr>`).join("")
     : '<tr><td colspan="5" class="empty">Nenhum banner. Clique em “+ Novo banner”.</td></tr>';
 }
 $("#brows").addEventListener("change", async (e) => {
@@ -192,4 +193,5 @@ $("#bform").addEventListener("submit", async (e) => {
   btn.disabled = false; btn.textContent = "Salvar banner";
 });
 
+$$("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 boot();
