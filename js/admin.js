@@ -113,7 +113,7 @@ function fillCats(dep, selected) {
 function openForm(p, dup = false) {
   editing = dup ? null : p; keepImg = p?.image_url || null; $("#form").reset(); $("#form-err").textContent = "";
   $("#modal-title").textContent = editing ? "Editar produto" : dup ? "Duplicar produto" : "Novo produto";
-  $("#f-sku").value = p?.sku || ""; $("#f-name").value = p?.name || ""; $("#f-price").value = p?.price ?? "";
+  if ($("#f-sku")) $("#f-sku").value = p?.sku || ""; $("#f-name").value = p?.name || ""; $("#f-price").value = p?.price ?? "";
   const dv = p?.department || (C.MENU[0] && C.MENU[0].id) || "";
   if (dv && ![...$("#f-dep").options].some((o) => o.value === dv)) $("#f-dep").add(new Option(dv, dv));
   $("#f-dep").value = dv; fillCats(dv, p?.category);
@@ -129,7 +129,7 @@ $("#form").addEventListener("submit", async (e) => {
   e.preventDefault(); const btn = $("#save"); btn.disabled = true; btn.textContent = "Salvando…";
   try {
     let image_url = keepImg; const f = $("#f-img").files[0]; if (f) image_url = await upload(f, 900);
-    const row = { sku: $("#f-sku").value.trim().toUpperCase() || null, name: $("#f-name").value.trim(), price: $("#f-price").value === "" ? null : Number($("#f-price").value), category: $("#f-cat").value, department: $("#f-dep").value,
+    const row = { sku: $("#f-sku") ? ($("#f-sku").value.trim().toUpperCase() || null) : (editing?.sku || null), name: $("#f-name").value.trim(), price: $("#f-price").value === "" ? null : Number($("#f-price").value), category: $("#f-cat").value, department: $("#f-dep").value,
       brand: $("#f-brand").value.trim() || null, models: $("#f-models").value.split(",").map((x) => x.trim()).filter(Boolean), description: $("#f-desc").value.trim(), active: $("#f-active").checked, featured: $("#f-feat").checked, image_url };
     const r = editing ? await db.from("products").update(row).eq("id", editing.id) : await db.from("products").insert(row);
     if (r.error) throw r.error; $("#modal").close(); toast("Produto salvo"); await load();
