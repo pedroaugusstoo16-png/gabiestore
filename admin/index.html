@@ -83,7 +83,8 @@
     <div class="two"><label>Preço (R$)<input id="f-price" type="number" step="0.01" min="0" placeholder="vazio = consultar valor"></label><label>Marca<input id="f-brand" placeholder="Samsung"></label></div>
     <label>Modelos (separe por vírgula)<input id="f-models" placeholder="Galaxy A10, Galaxy A09, Galaxy S10"></label>
     <label>Descrição<textarea id="f-desc" rows="2" maxlength="160"></textarea></label>
-    <label>Foto<input id="f-img" type="file" accept="image/*"></label><img id="preview" alt="" hidden>
+    <label>Foto<input id="f-img" type="file" accept="image/*"></label><img id="preview" alt="" hidden><label class="remove-image-option" id="remove-image-container" hidden><input id="f-remove-image" type="checkbox"> Remover foto atual
+</label>
     <div class="checks"><label><input type="checkbox" id="f-active" checked> Mostrar na loja</label><label><input type="checkbox" id="f-feat"> Destaque na página inicial</label></div>
   </div>
   <div class="dlg-foot"><span class="err" id="form-err" role="alert"></span><span class="grow"></span><button type="button" class="btn ghost" id="cancel">Cancelar</button><button type="submit" class="btn primary" id="save">Salvar</button></div>
