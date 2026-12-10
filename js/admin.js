@@ -39,48 +39,67 @@ $$(".tab").forEach((b) => b.addEventListener("click", () => {
   $("#page-title").textContent = TITLES[b.dataset.tab][0]; $("#page-sub").textContent = TITLES[b.dataset.tab][1];
 }));
 
+
+const logicStyle=document.createElement("style");logicStyle.textContent=".group-model{display:block;width:min(100%,360px);margin-top:7px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:inherit;font:inherit;font-size:.78rem}";document.head.append(logicStyle);
 /* ---------- produtos ---------- */
 async function load() {
   const { data, error } = await db.from("products").select("*").order("created_at", { ascending: false });
   if (error) return showDbError("Erro ao carregar produtos", error);
-  list = (data || []).map((p) => ({ ...p, models: p.models || [] })); render();
+  list = (data || []).map((p) => ({ ...p, models: Array.isArray(p.models) ? p.models : [] }));
+  render();
 }
+const selectedVariant = {};
+const normGroup = (v = "") => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+const modelName = (p) => p.models?.[0] || p.model || "Modelo único";
+const groupKey = (p) => [p.department, p.category, p.brand, p.name].map(normGroup).join("|");
+function groupedProducts() {
+  const map = new Map();
+  list.forEach((p) => {
+    const key = groupKey(p);
+    if (!map.has(key)) map.set(key, { key, name:p.name, brand:p.brand, category:p.category, department:p.department, variants:[], image_url:null });
+    const g = map.get(key); g.variants.push({...p, model:modelName(p)}); if (!g.image_url && p.image_url) g.image_url = p.image_url;
+  });
+  return [...map.values()].map((g) => {
+    g.variants.sort((a,b)=>a.model.localeCompare(b.model,"pt-BR",{numeric:true,sensitivity:"base"}));
+    if (!selectedVariant[g.key] || !g.variants.some((v)=>v.id===selectedVariant[g.key])) selectedVariant[g.key]=g.variants[0]?.id;
+    return g;
+  });
+}
+function currentVariant(group) { return group.variants.find((v)=>v.id===selectedVariant[group.key]) || group.variants[0]; }
 function render() {
   const q = $("#q").value.trim().toLowerCase(), d = $("#fdep").value, st = $("#fst").value, set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
-  set("#s-total", list.length); set("#s-on", list.filter((p) => p.active).length); set("#s-off", list.filter((p) => !p.active).length);
-  set("#s-feat", list.filter((p) => p.featured).length); set("#s-noprice", list.filter((p) => p.price == null).length);
-  const rows = list.filter((p) => (!d || p.department === d) && (!st || (st === "on" ? p.active : st === "off" ? !p.active : st === "feat" ? p.featured : p.price == null))
-    && [p.name, p.brand, p.category, ...p.models].join(" ").toLowerCase().includes(q));
-  set("#fcount", `${rows.length} de ${list.length}`);
-  $("#rows").innerHTML = rows.length ? rows.map((p) => `<tr>
-    <td><div class="prod">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : `<div class="ph">${ico("box")}</div>`}<div><b>${esc(p.name)}</b><small>${esc([p.brand, p.models.length ? p.models.length + " modelo(s)" : ""].filter(Boolean).join(" • "))}</small></div></div></td>
-    <td><span class="chip">${esc(depName(p.department))}</span><small>${esc(p.category)}</small></td>
-    <td><label class="money"><i>R$</i><input class="price-in" type="number" step="0.01" min="0" value="${p.price ?? ""}" placeholder="—" data-price="${p.id}" aria-label="Preço de ${esc(p.name)}"></label></td>
-    <td class="c"><button type="button" class="star ${p.featured ? "on" : ""}" data-feat="${p.id}" aria-label="Destaque" title="Destaque na página inicial">★</button></td>
-    <td class="c"><label class="switch"><input type="checkbox" data-active="${p.id}" ${p.active ? "checked" : ""} aria-label="Mostrar na loja"><i></i></label></td>
-    <td class="act"><button type="button" class="ib" data-edit="${p.id}" title="Editar" aria-label="Editar">${ico("edit")}</button><button type="button" class="ib" data-dup="${p.id}" title="Duplicar" aria-label="Duplicar">${ico("dup")}</button><button type="button" class="ib bad" data-del="${p.id}" title="Excluir" aria-label="Excluir">${ico("del")}</button></td></tr>`).join("")
-    : '<tr><td colspan="6" class="empty">Nenhum produto encontrado.</td></tr>';
+  const groups = groupedProducts();
+  set("#s-total", groups.length); set("#s-on", groups.filter((g)=>g.variants.some((v)=>v.active)).length); set("#s-off", groups.filter((g)=>!g.variants.some((v)=>v.active)).length);
+  set("#s-feat", groups.filter((g)=>g.variants.some((v)=>v.featured)).length); set("#s-noprice", groups.filter((g)=>g.variants.some((v)=>v.price==null)).length);
+  const rows = groups.filter((g) => {
+    const v=currentVariant(g), text=[g.name,g.brand,g.category,...g.variants.flatMap((x)=>[x.sku,x.model])].join(" ").toLowerCase();
+    return (!d || g.department===d) && (!st || (st==="on"?g.variants.some((x)=>x.active):st==="off"?!g.variants.some((x)=>x.active):st==="feat"?g.variants.some((x)=>x.featured):g.variants.some((x)=>x.price==null))) && text.includes(q);
+  });
+  set("#fcount", `${rows.length} de ${groups.length} cards • ${list.length} SKUs`);
+  $("#rows").innerHTML = rows.length ? rows.map((g) => { const p=currentVariant(g); return `<tr>
+    <td><div class="prod">${g.image_url ? `<img src="${esc(g.image_url)}" alt="">` : `<div class="ph">${ico("box")}</div>`}<div><b>${esc(g.name)}</b><small>${esc([g.brand, g.variants.length + " modelo(s)"].filter(Boolean).join(" • "))}</small><select class="group-model" data-group="${esc(g.key)}" aria-label="Modelo de ${esc(g.name)}">${g.variants.map((v)=>`<option value="${v.id}" ${v.id===p.id?"selected":""}>${esc(v.model)}${v.sku?" • "+esc(v.sku):""}</option>`).join("")}</select></div></div></td>
+    <td><span class="chip">${esc(depName(g.department))}</span><small>${esc(g.category)}</small></td>
+    <td><label class="money"><i>R$</i><input class="price-in" type="number" step="0.01" min="0" value="${p.price ?? ""}" placeholder="—" data-price="${p.id}" aria-label="Preço de ${esc(g.name)} ${esc(p.model)}"></label></td>
+    <td class="c"><button type="button" class="star ${p.featured?"on":""}" data-feat="${p.id}" aria-label="Destaque">★</button></td>
+    <td class="c"><label class="switch"><input type="checkbox" data-active="${p.id}" ${p.active?"checked":""} aria-label="Mostrar modelo na loja"><i></i></label></td>
+    <td class="act"><button type="button" class="ib" data-edit="${p.id}" title="Editar modelo selecionado" aria-label="Editar">${ico("edit")}</button><button type="button" class="ib" data-dup="${p.id}" title="Duplicar modelo selecionado" aria-label="Duplicar">${ico("dup")}</button><button type="button" class="ib bad" data-del="${p.id}" title="Excluir modelo selecionado" aria-label="Excluir">${ico("del")}</button></td></tr>`; }).join("") : '<tr><td colspan="6" class="empty">Nenhum produto encontrado.</td></tr>';
 }
 async function patch(id, f, msg) {
   const { error } = await db.from("products").update(f).eq("id", id);
   if (error) return showDbError("Erro ao salvar produto", error);
-  Object.assign(list.find((p) => p.id === id), f); render(); toast(msg);
+  Object.assign(list.find((p)=>p.id===id),f); render(); toast(msg);
 }
 $("#rows").addEventListener("change", (e) => {
-  const t = e.target;
-  if (t.dataset.price) patch(t.dataset.price, { price: t.value === "" ? null : Number(t.value) }, "Preço atualizado");
-  if (t.dataset.active) patch(t.dataset.active, { active: t.checked }, t.checked ? "Produto visível" : "Produto oculto");
+  const t=e.target;
+  if (t.dataset.group) { selectedVariant[t.dataset.group]=t.value; render(); return; }
+  if (t.dataset.price) patch(t.dataset.price,{price:t.value===""?null:Number(t.value)},"Preço atualizado");
+  if (t.dataset.active) patch(t.dataset.active,{active:t.checked},t.checked?"Modelo visível":"Modelo oculto");
 });
 $("#rows").addEventListener("click", async (e) => {
-  const b = e.target.closest("button"); if (!b) return; const d = b.dataset, p = list.find((x) => x.id === (d.feat || d.edit || d.dup || d.del));
-  if (d.feat) patch(p.id, { featured: !p.featured }, p.featured ? "Destaque removido" : "Produto em destaque");
-  if (d.edit) openForm(p);
-  if (d.dup) openForm(p, true);
-  if (d.del && confirm("Excluir este produto permanentemente?")) {
-    const { error } = await db.from("products").delete().eq("id", p.id);
-    if (error) return showDbError("Erro ao excluir produto", error);
-    list = list.filter((x) => x.id !== p.id); render(); toast("Produto excluído");
-  }
+  const b=e.target.closest("button"); if(!b)return; const d=b.dataset,p=list.find((x)=>x.id===(d.feat||d.edit||d.dup||d.del));
+  if(d.feat)patch(p.id,{featured:!p.featured},p.featured?"Destaque removido":"Modelo em destaque");
+  if(d.edit)openForm(p); if(d.dup)openForm(p,true);
+  if(d.del&&confirm(`Excluir permanentemente o modelo ${modelName(p)}${p.sku?" (SKU "+p.sku+")":""}?`)){const{error}=await db.from("products").delete().eq("id",p.id);if(error)return showDbError("Erro ao excluir produto",error);list=list.filter((x)=>x.id!==p.id);render();toast("Modelo excluído");}
 });
 ["#q", "#fdep", "#fst"].forEach((s) => $(s).addEventListener("input", render));
 $("#new").onclick = () => openForm(null);
@@ -94,7 +113,7 @@ function fillCats(dep, selected) {
 function openForm(p, dup = false) {
   editing = dup ? null : p; keepImg = p?.image_url || null; $("#form").reset(); $("#form-err").textContent = "";
   $("#modal-title").textContent = editing ? "Editar produto" : dup ? "Duplicar produto" : "Novo produto";
-  $("#f-name").value = p?.name || ""; $("#f-price").value = p?.price ?? "";
+  $("#f-sku").value = p?.sku || ""; $("#f-name").value = p?.name || ""; $("#f-price").value = p?.price ?? "";
   const dv = p?.department || (C.MENU[0] && C.MENU[0].id) || "";
   if (dv && ![...$("#f-dep").options].some((o) => o.value === dv)) $("#f-dep").add(new Option(dv, dv));
   $("#f-dep").value = dv; fillCats(dv, p?.category);
@@ -110,7 +129,7 @@ $("#form").addEventListener("submit", async (e) => {
   e.preventDefault(); const btn = $("#save"); btn.disabled = true; btn.textContent = "Salvando…";
   try {
     let image_url = keepImg; const f = $("#f-img").files[0]; if (f) image_url = await upload(f, 900);
-    const row = { name: $("#f-name").value.trim(), price: $("#f-price").value === "" ? null : Number($("#f-price").value), category: $("#f-cat").value, department: $("#f-dep").value,
+    const row = { sku: $("#f-sku").value.trim().toUpperCase() || null, name: $("#f-name").value.trim(), price: $("#f-price").value === "" ? null : Number($("#f-price").value), category: $("#f-cat").value, department: $("#f-dep").value,
       brand: $("#f-brand").value.trim() || null, models: $("#f-models").value.split(",").map((x) => x.trim()).filter(Boolean), description: $("#f-desc").value.trim(), active: $("#f-active").checked, featured: $("#f-feat").checked, image_url };
     const r = editing ? await db.from("products").update(row).eq("id", editing.id) : await db.from("products").insert(row);
     if (r.error) throw r.error; $("#modal").close(); toast("Produto salvo"); await load();
