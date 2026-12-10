@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/admin.css?v=4">
+<link rel="stylesheet" href="../css/admin-grupos.css?v=3">
 </head>
 <body>
 <section class="login" id="login">
@@ -78,7 +79,7 @@
 <dialog id="modal"><form id="form" method="dialog">
   <div class="dlg-head"><h2 id="modal-title">Novo produto</h2><button type="button" class="dlg-x" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="dlg-body">
-    <label>Nome<input id="f-name" required maxlength="80"></label>
+    <div class="two"><label>SKU<input id="f-sku" maxlength="40" placeholder="Ex.: GS-001"></label><label>Nome<input id="f-name" required maxlength="80"></label></div>
     <div class="two"><label>Departamento<select id="f-dep"></select></label><label>Categoria<select id="f-cat" required></select></label></div>
     <div class="two"><label>Preço (R$)<input id="f-price" type="number" step="0.01" min="0" placeholder="vazio = consultar valor"></label><label>Marca<input id="f-brand" placeholder="Samsung"></label></div>
     <label>Modelos (separe por vírgula)<input id="f-models" placeholder="Galaxy A10, Galaxy A09, Galaxy S10"></label>
@@ -127,5 +128,5 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../js/config.js?v=4"></script><script src="../js/menu.js?v=4"></script><script src="../js/admin.js?v=4"></script><script src="../js/menu-admin.js?v=4"></script>
+<script src="../js/config.js?v=4"></script><script src="../js/menu.js?v=4"></script><script src="../js/admin.js?v=4"></script><script src="../js/admin-grupos.js?v=3"></script><script src="../js/menu-admin.js?v=4"></script>
 </body></html>
