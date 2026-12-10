@@ -111,12 +111,32 @@ const DEFSL = [
   { title: "Novidades toda semana", subtitle: "Capinhas, carregadores, fones e muito mais.", link: "catalogo.html", bg: "#e8590c" },
   { title: "Peça pelo WhatsApp", subtitle: "Monte seu pedido e finalize direto com a loja.", link: "catalogo.html", bg: "#2d2d30" }
 ];
+/* Agrupamento visual: um card por nome + marca + categoria + departamento. */
+const variantModel = (p) => (Array.isArray(p.models) ? p.models : String(p.models || "").split(",")).map((x) => String(x).trim()).filter(Boolean)[0] || p.model || "Modelo único";
+const productGroupKey = (p) => [p.department, p.category, p.brand, p.name].map(norm).join("|");
+function groupProducts(rows) {
+  const map = new Map();
+  rows.forEach((p) => {
+    const key = productGroupKey(p);
+    if (!map.has(key)) map.set(key, { ...p, id: "grp-" + key, variants: [], models: [], sku: null });
+    const g = map.get(key), model = variantModel(p);
+    g.variants.push({ id: p.id, sku: p.sku || "", model, price: p.price, image_url: p.image_url || null });
+    if (!g.image_url && p.image_url) g.image_url = p.image_url;
+    if (p.featured) g.featured = true;
+  });
+  return [...map.values()].map((g) => {
+    g.variants.sort((a,b) => a.model.localeCompare(b.model, "pt-BR", { numeric:true, sensitivity:"base" }));
+    g.models = [...new Set(g.variants.map((v) => v.model))];
+    const v = g.variants[0]; if (v) { g.price = v.price; g.sku = v.sku; }
+    return g;
+  });
+}
 async function products() {
   await menuReady;
   let r = DEMO;
   if (db) { const { data, error } = await db.from("products").select("*").eq("active", true).order("featured", { ascending: false }).order("created_at", { ascending: false }); r = error ? [] : data; }
-  r = r.map((p) => ({ ...p, department: p.department || "acessorios", models: Array.isArray(p.models) ? p.models : String(p.models || "").split(",").map((s) => s.trim()).filter(Boolean) }));
-  r.forEach((p) => (cache[p.id] = p)); return r;
+  r = r.map((p) => ({ ...p, department: p.department || "acessorios", models: Array.isArray(p.models) ? p.models : String(p.models || "").split(",").map((x) => x.trim()).filter(Boolean) }));
+  const grouped = groupProducts(r); grouped.forEach((p) => cache[p.id] = p); return grouped;
 }
 async function banners() {
   await menuReady;
@@ -125,11 +145,12 @@ async function banners() {
 }
 function card(p) {
   const dep = C.MENU.find((m) => norm(m.id) === norm(p.department) || norm(m.nome) === norm(p.department)), svc = dep ? !!dep.quote : p.department === "servicos";
-  return `<article class="pc"><div class="pi">${p.featured ? '<span class="tag">Destaque</span>' : ""}${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy">` : ic(dep ? dep.icon : "box")}</div>
-  <div class="pb"><span class="br">${esc(p.brand || p.category)}</span><h3>${esc(p.name)}</h3>
-  ${p.models.length ? `<select class="mdl" aria-label="Escolha o modelo">${p.models.map((m) => `<option>${esc(m)}</option>`).join("")}</select>` : ""}
-  <div class="pr"><b class="${p.price == null ? "ask" : ""}">${money(p.price)}</b>${p.price == null ? "" : "<small>à vista</small>"}</div>
-  ${svc ? `<button class="pbtn q" data-quote="${p.id}">Pedir orçamento</button>` : `<button class="pbtn" data-add="${p.id}">Adicionar ao pedido</button>`}</div></article>`;
+  const vv = p.variants?.length ? p.variants : [{ id:p.id, sku:p.sku||"", model:p.models[0]||"Modelo único", price:p.price, image_url:p.image_url }], first=vv[0];
+  return `<article class="pc" data-group="${esc(p.id)}"><div class="pi">${p.featured?'<span class="tag">Destaque</span>':""}${p.image_url?`<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy">`:ic(dep?dep.icon:"box")}</div>
+  <div class="pb"><span class="br">${esc(p.brand||p.category)}</span><h3>${esc(p.name)}</h3>
+  <select class="mdl" aria-label="Escolha o modelo">${vv.map((v)=>`<option value="${esc(v.id)}" data-sku="${esc(v.sku)}" data-price="${v.price??""}" data-image="${esc(v.image_url||"")}">${esc(v.model)}</option>`).join("")}</select>
+  <small class="sku-line">SKU: <span>${esc(first.sku||"—")}</span></small><div class="pr"><b class="${first.price==null?"ask":""}">${money(first.price)}</b>${first.price==null?"":"<small>à vista</small>"}</div>
+  ${svc?`<button class="pbtn q" data-quote="${p.id}">Pedir orçamento</button>`:`<button class="pbtn" data-add="${p.id}">Adicionar ao pedido</button>`}</div></article>`;
 }
 const grid = (el, list) => (el.innerHTML = list.length ? list.map(card).join("") : '<p class="empty">Nenhum produto encontrado.</p>');
 function carousel(el, slides) {
@@ -145,14 +166,19 @@ function carousel(el, slides) {
   el.onmouseenter = () => clearInterval(t); el.onmouseleave = play; play();
 }
 
+document.addEventListener("change", (e) => {
+  const sel=e.target.closest("select.mdl"); if(!sel)return; const card=sel.closest(".pc"),o=sel.selectedOptions[0],price=o.dataset.price===""?null:Number(o.dataset.price);
+  $(".pr b",card).textContent=money(price); $(".pr b",card).classList.toggle("ask",price==null); $(".sku-line span",card).textContent=o.dataset.sku||"—"; const img=$(".pi img",card); if(img&&o.dataset.image)img.src=o.dataset.image;
+});
 /* ---------- eventos ---------- */
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-add],[data-quote],[data-menu],[data-cart],[data-chat],[data-contact],[data-x],[data-q],[data-inc],[data-dec],[data-clear],a[href]"); if (!t) return;
   const d = t.dataset;
   if (d.add !== undefined || d.quote !== undefined) {
-    const p = cache[d.add ?? d.quote], m = $(".mdl", t.closest(".card"))?.value || "";
-    if (d.quote !== undefined) { window.open(wa(`Olá, Gabie Store! Quero um orçamento: ${p.name} (${p.category})${m ? " — " + m : ""}`), "_blank"); return; }
-    const k = p.id + "|" + m; cart[k] = cart[k] || { k, name: p.name + (m ? ` — ${m}` : ""), price: p.price, img: p.image_url, qty: 0 }; cart[k].qty++; saveCart(); toast("Adicionado ao pedido"); return;
+    const p=cache[d.add??d.quote],pc=t.closest(".pc"),sel=$(".mdl",pc),opt=sel?.selectedOptions[0];
+    const v=p.variants?.find((x)=>String(x.id)===String(opt?.value))||p.variants?.[0]||{id:p.id,sku:p.sku||"",model:opt?.textContent||"",price:p.price,image_url:p.image_url};
+    if(d.quote!==undefined){window.open(wa(`Olá, Gabie Store! Quero um orçamento: ${p.name} (${p.category})${v.model?" — "+v.model:""}${v.sku?" — SKU "+v.sku:""}`),"_blank");return;}
+    const k=String(v.id||p.id); cart[k]=cart[k]||{k,sku:v.sku||"",model:v.model||"",name:p.name+(v.model&&v.model!=="Modelo único"?` — ${v.model}`:"")+(v.sku?` (SKU ${v.sku})`:""),price:v.price,img:v.image_url||p.image_url,qty:0}; cart[k].qty++;saveCart();toast("Adicionado ao pedido");return;
   }
   if (d.inc !== undefined) { cart[d.inc].qty++; saveCart(); return; }
   if (d.dec !== undefined) { if (--cart[d.dec].qty <= 0) delete cart[d.dec]; saveCart(); return; }
