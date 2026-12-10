@@ -149,7 +149,7 @@ function card(p) {
   return `<article class="pc" data-group="${esc(p.id)}"><div class="pi">${p.featured?'<span class="tag">Destaque</span>':""}${p.image_url?`<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy">`:ic(dep?dep.icon:"box")}</div>
   <div class="pb"><span class="br">${esc(p.brand||p.category)}</span><h3>${esc(p.name)}</h3>
   <select class="mdl" aria-label="Escolha o modelo">${vv.map((v)=>`<option value="${esc(v.id)}" data-sku="${esc(v.sku)}" data-price="${v.price??""}" data-image="${esc(v.image_url||"")}">${esc(v.model)}</option>`).join("")}</select>
-  <small class="sku-line">SKU: <span>${esc(first.sku||"—")}</span></small><div class="pr"><b class="${first.price==null?"ask":""}">${money(first.price)}</b>${first.price==null?"":"<small>à vista</small>"}</div>
+  <small class="sku-line">SKU: <span>${esc(first.sku||"—")}</span></small><p class="availability-note">Imagem ilustrativa. Consulte as cores disponíveis no atendimento.</p><div class="pr"><b class="${first.price==null?"ask":""}">${money(first.price)}</b>${first.price==null?"":"<small>à vista</small>"}</div>
   ${svc?`<button class="pbtn q" data-quote="${p.id}">Pedir orçamento</button>`:`<button class="pbtn" data-add="${p.id}">Adicionar ao pedido</button>`}</div></article>`;
 }
 const grid = (el, list) => (el.innerHTML = list.length ? list.map(card).join("") : '<p class="empty">Nenhum produto encontrado.</p>');
