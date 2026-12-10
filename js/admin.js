@@ -119,20 +119,41 @@ function openForm(p, dup = false) {
   $("#f-dep").value = dv; fillCats(dv, p?.category);
   $("#f-brand").value = p?.brand || ""; $("#f-models").value = (p?.models || []).join(", "); $("#f-desc").value = p?.description || "";
   $("#f-active").checked = p ? p.active : true; $("#f-feat").checked = !!p?.featured;
-  $("#preview").hidden = !keepImg; $("#preview").src = keepImg || ""; $("#modal").showModal();
+  const preview = $("#preview"), removeContainer = $("#remove-image-container"), removeCheckbox = $("#f-remove-image");
+  if (keepImg) { preview.src = keepImg; preview.hidden = false; } else { preview.removeAttribute("src"); preview.hidden = true; }
+  if (removeCheckbox) removeCheckbox.checked = false;
+  if (removeContainer) removeContainer.hidden = !editing || !keepImg;
+  $("#modal").showModal();
 }
-$("#f-img").onchange = (e) => { const f = e.target.files[0]; if (f) { $("#preview").src = URL.createObjectURL(f); $("#preview").hidden = false; } };
+$("#f-img").onchange = (event) => {
+  const file = event.target.files[0]; if (!file) return;
+  if ($("#f-remove-image")) $("#f-remove-image").checked = false;
+  $("#preview").src = URL.createObjectURL(file); $("#preview").hidden = false;
+};
+$("#f-remove-image")?.addEventListener("change", (event) => {
+  if (event.target.checked) { $("#preview").hidden = true; $("#preview").removeAttribute("src"); $("#f-img").value = ""; }
+  else if (keepImg) { $("#preview").src = keepImg; $("#preview").hidden = false; }
+});
 const shrink = (file, max = 900) => new Promise((res) => { const img = new Image(); img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); c.toBlob(res, "image/jpeg", 0.82); }; img.src = URL.createObjectURL(file); });
 const upload = async (file, max, prefix = "") => { const path = `${prefix}${Date.now()}.jpg`, up = await db.storage.from("produtos").upload(path, await shrink(file, max), { contentType: "image/jpeg" }); if (up.error) throw up.error; return db.storage.from("produtos").getPublicUrl(path).data.publicUrl; };
 
 $("#form").addEventListener("submit", async (e) => {
   e.preventDefault(); const btn = $("#save"); btn.disabled = true; btn.textContent = "Salvando…";
   try {
-    let image_url = keepImg; const f = $("#f-img").files[0]; if (f) image_url = await upload(f, 900);
+    const removeImage = $("#f-remove-image")?.checked === true;
+    let image_url = removeImage ? null : keepImg; const f = $("#f-img").files[0]; if (f) image_url = await upload(f, 900);
     const row = { sku: $("#f-sku") ? ($("#f-sku").value.trim().toUpperCase() || null) : (editing?.sku || null), name: $("#f-name").value.trim(), price: $("#f-price").value === "" ? null : Number($("#f-price").value), category: $("#f-cat").value, department: $("#f-dep").value,
       brand: $("#f-brand").value.trim() || null, models: $("#f-models").value.split(",").map((x) => x.trim()).filter(Boolean), description: $("#f-desc").value.trim(), active: $("#f-active").checked, featured: $("#f-feat").checked, image_url };
-    const r = editing ? await db.from("products").update(row).eq("id", editing.id) : await db.from("products").insert(row);
-    if (r.error) throw r.error; $("#modal").close(); toast("Produto salvo"); await load();
+    let r;
+    if (editing) {
+      if (f || removeImage) {
+        let imageQuery = db.from("products").update({ image_url }).eq("name", editing.name).eq("category", editing.category).eq("department", editing.department);
+        imageQuery = editing.brand ? imageQuery.eq("brand", editing.brand) : imageQuery.is("brand", null);
+        const imageResult = await imageQuery; if (imageResult.error) throw imageResult.error;
+      }
+      r = await db.from("products").update(row).eq("id", editing.id);
+    } else r = await db.from("products").insert(row);
+    if (r.error) throw r.error; $("#modal").close(); toast(removeImage ? "Foto removida do produto" : "Produto salvo"); await load();
   } catch (err) { console.error(err); $("#form-err").textContent = err.message || "Não foi possível salvar."; }
   btn.disabled = false; btn.textContent = "Salvar";
 });
